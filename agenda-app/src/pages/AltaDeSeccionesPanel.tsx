@@ -109,15 +109,36 @@ export default function AltaDeSeccionesPanel() {
     }
   };
 
-  const contestar = async (clave: string, uid: string | null | undefined, titulo: string) => {
+  const contestar = async (
+    clave: string,
+    uid: string | null | undefined,
+    titulo: string,
+    /**
+     * A qué solicitud pertenece, cuando se contesta una.
+     *
+     * SIN ESTO EL MENSAJE QUEDA SUELTO: no aparece en el hilo del cuadro, no
+     * suma al contador y entonces el botón "Pasar a listo" no se muestra
+     * nunca. Pasó el 30/11/2026 — los dos primeros mensajes reales salieron
+     * sin atar, con el mail y todo, y la solicitud siguió como si nadie
+     * hubiera escrito. Las categorías del market no tienen solicitud y van
+     * sin esto a propósito.
+     */
+    solicitudId?: string,
+  ) => {
     const cuerpo = (mensajes[clave] || '').trim();
     if (!cuerpo) return;
     if (!uid) { setError('Esa solicitud no guarda quién la pidió, así que no se le puede contestar.'); return; }
     setEnviando(clave);
     setError(null);
     try {
-      const r: any = await httpsCallable(functions, 'enviarMensajeDeAdmin')({ uid, titulo, cuerpo });
+      const r: any = await httpsCallable(functions, 'enviarMensajeDeAdmin')({
+        uid, titulo, cuerpo, ...(solicitudId ? { solicitudId } : {}),
+      });
       setMensajes((m) => ({ ...m, [clave]: '' }));
+      // El hilo y la lista se refrescan: si no, el mensaje recién mandado no
+      // aparece en el cuadro y el botón de listo sigue escondido hasta que
+      // alguien recargue la página.
+      if (solicitudId) { await traerHilo(solicitudId); await cargar(); }
       // Se dice si salió el mail o no: "le mandé un mensaje" y "le mandé un
       // mensaje que sólo va a ver si abre la app" no son lo mismo.
       setAviso(r?.data?.mailMandado ?
@@ -473,7 +494,7 @@ export default function AltaDeSeccionesPanel() {
                           type="button"
                           className="btn btn-outline"
                           disabled={enviando === s.id || !(mensajes[s.id] || '').trim()}
-                          onClick={() => contestar(s.id, s.createdByUid, 'Sobre lo que pediste')}
+                          onClick={() => contestar(s.id, s.createdByUid, 'Sobre lo que pediste', s.id)}
                         >
                           {enviando === s.id ? 'Enviando…' : 'Enviar el mensaje'}
                         </button>
