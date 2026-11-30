@@ -30,6 +30,8 @@ type Solicitud = {
   tipos?: string[];
   seccion: string | null; seccionNueva: string | null;
   notes: string | null; requesterEmail: string | null; createdAt: number;
+  /** Quién lo pidió. Hace falta para contestarle (30/11/2026). */
+  createdByUid?: string | null;
 };
 
 type CategoriaDeMarket = {
@@ -57,8 +59,43 @@ export default function AltaDeSeccionesPanel() {
   const [items, setItems] = useState<Solicitud[] | null>(null);
   const [categorias, setCategorias] = useState<CategoriaDeMarket[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Lo que salió bien. El error ya tenía su lugar; esto no. */
+  const [aviso, setAviso] = useState<string | null>(null);
   const [trabajando, setTrabajando] = useState(false);
   const [abierta, setAbierta] = useState<string | null>(null);
+  // CONTESTARLE A QUIEN PIDIÓ (30/11/2026, pedido suyo).
+  //
+  // El panel del celular tenía este cuadro desde antes y la web no: se podía
+  // agregar al catálogo pero no decirle nada a la persona, ni acá ni por mail.
+  // Es la regla de siempre —lo que se hace desde el celular se tiene que poder
+  // hacer desde la web— y encima acá es peor, porque es el lugar donde se
+  // resuelven las solicitudes con la pantalla grande.
+  //
+  // El mensaje le llega por notificación, le queda en la app Y le va por mail:
+  // eso último lo hace el backend solo (enviarMensajeDeAdmin).
+  const [mensajes, setMensajes] = useState<Record<string, string>>({});
+  const [enviando, setEnviando] = useState<string | null>(null);
+
+  const contestar = async (clave: string, uid: string | null | undefined, titulo: string) => {
+    const cuerpo = (mensajes[clave] || '').trim();
+    if (!cuerpo) return;
+    if (!uid) { setError('Esa solicitud no guarda quién la pidió, así que no se le puede contestar.'); return; }
+    setEnviando(clave);
+    setError(null);
+    try {
+      const r: any = await httpsCallable(functions, 'enviarMensajeDeAdmin')({ uid, titulo, cuerpo });
+      setMensajes((m) => ({ ...m, [clave]: '' }));
+      // Se dice si salió el mail o no: "le mandé un mensaje" y "le mandé un
+      // mensaje que sólo va a ver si abre la app" no son lo mismo.
+      setAviso(r?.data?.mailMandado ?
+        'Mensaje enviado: le llega por notificación y por mail.' :
+        'Mensaje enviado. Le aparece en la app, pero no tiene mail cargado.');
+    } catch (e) {
+      setError(mensajeDeError(e, 'No pudimos enviar el mensaje.'));
+    } finally {
+      setEnviando(null);
+    }
+  };
 
   // Lo que se está resolviendo, para la solicitud abierta.
   const [tipo, setTipo] = useState('oficio');
@@ -190,6 +227,7 @@ export default function AltaDeSeccionesPanel() {
       )}
 
       {error && <p className="admin-error-inline">{error}</p>}
+      {aviso && <p className="admin-sub" role="status">{aviso}</p>}
 
       {ambito === 'market' ? (
         categorias === null ? <p className="admin-loading">Cargando…</p>
@@ -213,6 +251,27 @@ export default function AltaDeSeccionesPanel() {
                         onClick={() => tapar(c.id, !c.oculta)}>
                         {c.oculta ? 'Destapar' : 'Tapar'}
                       </button>
+                      {/* Y contestarle a quien la recomendó, igual que en el
+                          celular: taparla sin decir por qué deja a esa persona
+                          esperando una categoría que nunca va a aparecer. */}
+                      <div style={{ marginTop: 6 }}>
+                        <textarea
+                          rows={2}
+                          maxLength={500}
+                          value={mensajes[c.id] || ''}
+                          onChange={(e) => setMensajes((m) => ({ ...m, [c.id]: e.target.value }))}
+                          placeholder="Mensaje para quien la recomendó…"
+                          style={{ width: '100%' }}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          disabled={enviando === c.id || !(mensajes[c.id] || '').trim()}
+                          onClick={() => contestar(c.id, c.creadaPor, `Sobre "${c.titulo}"`)}
+                        >
+                          {enviando === c.id ? 'Enviando…' : 'Enviar el mensaje'}
+                        </button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -318,6 +377,35 @@ export default function AltaDeSeccionesPanel() {
                         <button type="button" className="btn btn-outline" disabled={trabajando}
                           onClick={() => resolver({ id: s.id, accion: 'descartar' })}>
                           Descartar
+                        </button>
+                      </div>
+
+                      {/* CONTESTARLE, lo mismo que hace el panel del celular.
+                          Va DEBAJO de los dos botones a propósito: lo primero
+                          es resolver el alta, y el mensaje es lo que se hace
+                          después —o en vez, cuando se descarta y hay que
+                          explicar por qué. */}
+                      <div style={{ marginTop: 12, borderTop: '1px solid var(--borde, #d8d8d8)', paddingTop: 10 }}>
+                        <label>
+                          Contestarle a quien lo pidió
+                          <textarea
+                            rows={3}
+                            maxLength={500}
+                            value={mensajes[s.id] || ''}
+                            onChange={(e) => setMensajes((m) => ({ ...m, [s.id]: e.target.value }))}
+                            placeholder="Lo que le quieras decir…"
+                          />
+                        </label>
+                        <p className="admin-sub">
+                          Le llega como notificación, le queda en la app y le va por mail.
+                        </p>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          disabled={enviando === s.id || !(mensajes[s.id] || '').trim()}
+                          onClick={() => contestar(s.id, s.createdByUid, 'Sobre lo que pediste')}
+                        >
+                          {enviando === s.id ? 'Enviando…' : 'Enviar el mensaje'}
                         </button>
                       </div>
                     </div>
