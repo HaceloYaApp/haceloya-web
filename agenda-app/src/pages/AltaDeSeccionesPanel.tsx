@@ -32,6 +32,12 @@ type Solicitud = {
   notes: string | null; requesterEmail: string | null; createdAt: number;
   /** Quién lo pidió. Hace falta para contestarle (30/11/2026). */
   createdByUid?: string | null;
+  /** Si ya se dio por terminada. Ver la pestaña "Listo". */
+  listo?: boolean;
+  /** Cuántos mensajes tiene el hilo. */
+  mensajes?: number;
+  /** Si lo último que llegó fue una respuesta de la persona. */
+  esperandoRespuesta?: boolean;
 };
 
 type CategoriaDeMarket = {
@@ -55,7 +61,7 @@ const CLAVE_OK = (k: string) => /^[a-z0-9_]{2,60}$/.test(k);
 
 export default function AltaDeSeccionesPanel() {
   const [ambito, setAmbito] = useState<'profesional' | 'market'>('profesional');
-  const [estado, setEstado] = useState<'pending' | 'resuelta' | 'descartada'>('pending');
+  const [estado, setEstado] = useState<'pending' | 'resuelta' | 'descartada' | 'listo'>('pending');
   const [items, setItems] = useState<Solicitud[] | null>(null);
   const [categorias, setCategorias] = useState<CategoriaDeMarket[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +81,33 @@ export default function AltaDeSeccionesPanel() {
   // eso último lo hace el backend solo (enviarMensajeDeAdmin).
   const [mensajes, setMensajes] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState<string | null>(null);
+
+  // Pasar a listo / sacar de listo. Es una marca aparte del estado del pedido.
+  const marcarListo = async (id: string, listo: boolean) => {
+    setTrabajando(true);
+    setError(null);
+    try {
+      await httpsCallable(functions, 'marcarAltaComoLista')({ id, listo });
+      await cargar();
+      setAbierta(null);
+    } catch (e) {
+      setError(mensajeDeError(e, 'No se pudo.'));
+    } finally {
+      setTrabajando(false);
+    }
+  };
+
+  // La conversación de una solicitud. Se pide al abrir el cuadro y no con la
+  // lista: serían 300 consultas para mostrar tres hilos.
+  const [hilos, setHilos] = useState<Record<string, any[]>>({});
+  const traerHilo = async (solicitudId: string) => {
+    try {
+      const r: any = await httpsCallable(functions, 'verConversacionDeAlta')({ solicitudId });
+      setHilos((h) => ({ ...h, [solicitudId]: r?.data?.mensajes || [] }));
+    } catch {
+      setHilos((h) => ({ ...h, [solicitudId]: [] }));
+    }
+  };
 
   const contestar = async (clave: string, uid: string | null | undefined, titulo: string) => {
     const cuerpo = (mensajes[clave] || '').trim();
@@ -132,6 +165,8 @@ export default function AltaDeSeccionesPanel() {
   const abrir = (s: Solicitud) => {
     if (abierta === s.id) { setAbierta(null); return; }
     setAbierta(s.id);
+    // La conversación se trae al abrir, una sola vez por solicitud.
+    if (!hilos[s.id]) traerHilo(s.id);
     setTipo(TIPOS_PROFESIONAL.some((t) => t.key === s.type) ? s.type : 'oficio');
     // Precargado con lo que pidió quien sugirió: la app ahora deja marcar una
     // segunda lista al enviar.
@@ -212,7 +247,11 @@ export default function AltaDeSeccionesPanel() {
           categoría ya está creada y lo único que se decide es si se tapa. */}
       {ambito !== 'market' && (
         <nav className="ledger-filtros" aria-label="Estado">
-          {([['pending', 'Nuevas'], ['resuelta', 'Agregadas'], ['descartada', 'Descartadas']] as const).map(([k, t]) => (
+          {/* "Listo" no es un estado más del pedido: es si todavía hay algo
+              que hacer con esto. Una agregada puede seguir abierta porque se
+              le preguntó algo a la persona. Y si contesta, vuelve sola a
+              Nuevas (30/11/2026). */}
+          {([['pending', 'Nuevas'], ['resuelta', 'Agregadas'], ['descartada', 'Descartadas'], ['listo', 'Listo']] as const).map(([k, t]) => (
             <button
               key={k}
               type="button"
@@ -293,8 +332,13 @@ export default function AltaDeSeccionesPanel() {
                   </button>
                   {!!s.notes && <p className="admin-sub">“{s.notes}”</p>}
 
-                  {abierta === s.id && estado === 'pending' && (
+                  {/* El cuadro se abre en CUALQUIER pestaña (30/11/2026):
+                      en "Listo" hay que poder leer la conversación y sacarla
+                      de listo. Lo que sigue siendo sólo de "Nuevas" es el
+                      formulario para agregar al catálogo, más abajo. */}
+                  {abierta === s.id && (
                     <div className="admin-card" style={{ marginTop: 10 }}>
+                      {estado === 'pending' && (<>
                       <label>
                         En qué catálogo va
                         <select value={tipo} onChange={(e) => { setTipo(e.target.value); setSeccion(''); }}>
@@ -379,6 +423,7 @@ export default function AltaDeSeccionesPanel() {
                           Descartar
                         </button>
                       </div>
+                      </>)}
 
                       {/* CONTESTARLE, lo mismo que hace el panel del celular.
                           Va DEBAJO de los dos botones a propósito: lo primero
@@ -386,6 +431,31 @@ export default function AltaDeSeccionesPanel() {
                           después —o en vez, cuando se descarta y hay que
                           explicar por qué. */}
                       <div style={{ marginTop: 12, borderTop: '1px solid var(--borde, #d8d8d8)', paddingTop: 10 }}>
+                        {/* LA CONVERSACIÓN, EN EL MISMO CUADRO (30/11/2026).
+                            Sin esto, contestar era escribir a ciegas: no se
+                            veía lo que ya se le había dicho ni lo que
+                            respondió. */}
+                        {(hilos[s.id] || []).length > 0 && (
+                          <div style={{ marginBottom: 10 }}>
+                            {(hilos[s.id] || []).map((m: any) => (
+                              <div
+                                key={m.id}
+                                className="admin-caso"
+                                style={{
+                                  marginBottom: 6,
+                                  marginLeft: m.deEquipo ? 0 : 28,
+                                  marginRight: m.deEquipo ? 28 : 0,
+                                }}
+                              >
+                                <strong>
+                                  {m.deEquipo ? 'Vos' : 'Quien lo pidió'}
+                                  {m.deEquipo && m.mailMandadoA ? ' · por mail' : ''}
+                                </strong>
+                                <span className="admin-sub" style={{ display: 'block' }}>{m.cuerpo}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                         <label>
                           Contestarle a quien lo pidió
                           <textarea
@@ -407,6 +477,21 @@ export default function AltaDeSeccionesPanel() {
                         >
                           {enviando === s.id ? 'Enviando…' : 'Enviar el mensaje'}
                         </button>
+
+                        {/* PASAR A LISTO. Aparece cuando hay algo hecho: un
+                            mensaje mandado o el alta ya resuelta. Si la
+                            persona contesta, se destilda sola. */}
+                        {((s.mensajes || 0) > 0 || (hilos[s.id] || []).length > 0 || estado !== 'pending') && (
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{ marginLeft: 8 }}
+                            disabled={trabajando}
+                            onClick={() => marcarListo(s.id, !s.listo)}
+                          >
+                            {s.listo ? 'Sacar de listo' : 'Pasar a listo'}
+                          </button>
+                        )}
                       </div>
                     </div>
                   )}
