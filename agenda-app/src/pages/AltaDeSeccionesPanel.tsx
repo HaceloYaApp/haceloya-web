@@ -186,8 +186,16 @@ export default function AltaDeSeccionesPanel() {
   const abrir = (s: Solicitud) => {
     if (abierta === s.id) { setAbierta(null); return; }
     setAbierta(s.id);
-    // La conversación se trae al abrir, una sola vez por solicitud.
-    if (!hilos[s.id]) traerHilo(s.id);
+    // La conversación se trae CADA VEZ que se abre, no una sola.
+    //
+    // Con `if (!hilos[s.id])` quedaba cacheada para siempre: un array vacío es
+    // truthy en JavaScript, así que un hilo que volvió vacío —porque todavía
+    // no había mensajes, o porque llegaron después— no se volvía a pedir
+    // nunca y había que recargar la página entera. Pasó el 30/11/2026.
+    //
+    // Y además hace falta por otra razón: si la persona contesta mientras el
+    // panel está abierto, esto es lo único que trae su respuesta.
+    traerHilo(s.id);
     setTipo(TIPOS_PROFESIONAL.some((t) => t.key === s.type) ? s.type : 'oficio');
     // Precargado con lo que pidió quien sugirió: la app ahora deja marcar una
     // segunda lista al enviar.
