@@ -3,6 +3,7 @@ import { signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import LedgerPage from './LedgerPage';
 import ModeracionPage from './ModeracionPage';
+import NovedadesPanel from './NovedadesPanel';
 import AdminPage from './AdminPage';
 import MarketingPanel from './MarketingPanel';
 import SaldoPanel from './SaldoPanel';
@@ -26,7 +27,7 @@ import './AdminPage.css';
 // donde hay alguien esperando una respuesta; el resumen y los administradores
 // se consultan, no urgen.
 
-type Pestana = 'moderacion' | 'resumen' | 'saldo' | 'marketing' | 'administradores';
+type Pestana = 'novedades' | 'moderacion' | 'resumen' | 'saldo' | 'marketing' | 'administradores';
 
 // CADA PESTAÑA CUELGA DE SU PERMISO (09/09/2026).
 //
@@ -37,6 +38,21 @@ type Pestana = 'moderacion' | 'resumen' | 'saldo' | 'marketing' | 'administrador
 // El Resumen lo abre también `mujer`: adentro va a ver una sola sección —la
 // suya—, que es exactamente lo que ese permiso otorga.
 const PESTANAS: Array<{ key: Pestana; label: string; bajada: string; puede: (p: PermisosDeAdmin) => boolean }> = [
+  // LA PRIMERA, Y A PROPÓSITO (01/12/2026, pedido suyo): "una pantalla
+  // principal en la sección administración donde me vaya diciendo las
+  // notificaciones del día". Entrar al panel y ver qué pasó hoy, sin recorrer
+  // sector por sector para enterarse.
+  //
+  // `puede: (p) => p.alguno` porque cada sector de la lista ya se filtra por su
+  // propio permiso adentro del servidor: quien sólo modera entra y ve sus colas
+  // y nada de plata. Pedir un permiso acá dejaría afuera a gente que SÍ tiene
+  // novedades que atender.
+  {
+    key: 'novedades',
+    label: 'Novedades',
+    bajada: 'Qué pasó hoy en el panel. Se reinicia a las 2 de la mañana.',
+    puede: (p) => p.alguno,
+  },
   {
     key: 'moderacion',
     label: 'Moderación',
@@ -81,6 +97,15 @@ export default function AdministracionPage(
   // 'moderacion' de entrada dejaba a quien no la tiene mirando una pestaña
   // vacía. Es el mismo cuidado que en el panel de la app (H-R10-18).
   const [elegida, setElegida] = useState<Pestana | null>(null);
+  // Adónde mandó la última novedad tocada. Viaja a la pestaña hija para que
+  // abra la solapa de ESE sector y no la primera de su lista.
+  const [solapaDestino, setSolapaDestino] = useState<string | null>(null);
+
+  /** Ir a un sector desde Novedades. */
+  const irA = (p: string, solapa?: string) => {
+    setSolapaDestino(solapa || null);
+    setElegida(p as Pestana);
+  };
   const pestana: Pestana | null = elegida && visibles.some((p) => p.key === elegida)
     ? elegida
     : (visibles[0]?.key ?? null);
@@ -122,7 +147,8 @@ export default function AdministracionPage(
           aparecer, así volver a una pestaña muestra lo de ahora y no lo que
           había cuando se salió. En moderación eso importa — un pago aprobado
           desde otro lado tiene que desaparecer de la cola. */}
-      {pestana === 'moderacion' && <ModeracionPage permisos={permisos} />}
+      {pestana === 'novedades' && <NovedadesPanel onIr={irA} />}
+      {pestana === 'moderacion' && <ModeracionPage permisos={permisos} solapaInicial={solapaDestino} />}
       {pestana === 'resumen' && <LedgerPage permisos={permisos} />}
       {/* LAS DOS COSAS BAJO LA MISMA PESTAÑA, igual que en el celular: allá
           "Saldo a favor" y "Cupones" son dos píldoras del MISMO grupo

@@ -63,7 +63,9 @@ const SOLAPAS: Array<{ key: Solapa; label: string; puede: (p: PermisosDeAdmin) =
 const fecha = (ms: number | null) => (ms ? new Date(ms).toLocaleString('es-AR') : '—');
 const plata = (n: number) => `$${Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
 
-export default function ModeracionPage({ permisos }: { permisos: PermisosDeAdmin }) {
+export default function ModeracionPage(
+  { permisos, solapaInicial }: { permisos: PermisosDeAdmin; solapaInicial?: string | null },
+) {
   // LO QUE ESTÁ ESPERANDO (09/09/2026), igual que en el panel del teléfono.
   //
   // Sin esto hay que entrar solapa por solapa para saber si hay algo sin
@@ -83,6 +85,22 @@ export default function ModeracionPage({ permisos }: { permisos: PermisosDeAdmin
   // que se elige una. Fijar 'pagos' de entrada dejaba a quien sólo modera
   // mirando una lista que no puede leer.
   const [elegida, setElegida] = useState<Solapa | null>(null);
+  // `solapaInicial` llega desde Novedades (01/12/2026): tocar una novedad tiene
+  // que dejar la solapa de ESE sector abierta, no la primera de la lista.
+  //
+  // Va en el estado y no sólo como valor calculado porque después se puede
+  // cambiar de solapa a mano, y entonces manda lo elegido. El efecto corre
+  // cuando cambia el destino: volver a Novedades y tocar otra cosa tiene que
+  // mover la solapa de nuevo.
+  useEffect(() => {
+    if (solapaInicial && visibles.some((s) => s.key === solapaInicial)) {
+      setElegida(solapaInicial as Solapa);
+    }
+    // `visibles` se recalcula en cada render, así que se mira su forma y no el
+    // array: con `visibles` en las dependencias esto correría siempre y
+    // pisaría la solapa que la persona acaba de elegir a mano.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [solapaInicial]);
   const solapa: Solapa | null = elegida && visibles.some((s) => s.key === elegida)
     ? elegida
     : (visibles[0]?.key ?? null);

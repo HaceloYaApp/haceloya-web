@@ -496,3 +496,117 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* ---------------------------------------------------------------------------
+   NOVEDADES DEL DÍA (01/12/2026).
+
+   La diferencia entre vista y sin ver tiene que notarse de reojo, porque es
+   para lo que existe el color. Sin ver: fondo blanco, texto negro y una barra
+   amarilla al costado. Vista: todo apagado y sin barra. No se usa sólo opacidad
+   —se ve "deshabilitado" en vez de "leído"— ni sólo el color del texto, que a
+   contraluz no se distingue.
+--------------------------------------------------------------------------- */
+.novedades-encabezado {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.novedades-pastilla {
+  background: #14140F;
+  color: #FFC800;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-weight: 800;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.novedades-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.novedad {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  border: 1px solid var(--borde, #d8d8d8);
+  border-left: 4px solid #FFC800;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.novedad-vista {
+  border-left-color: var(--borde, #d8d8d8);
+  background: #f7f7f5;
+}
+
+.novedad-abrir {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+
+.novedad-abrir:hover { background: rgba(255, 200, 0, 0.12); }
+
+.novedad-icono { font-size: 18px; line-height: 1; flex: 0 0 auto; }
+
+.novedad-texto { display: flex; flex-direction: column; min-width: 0; }
+
+.novedad-titulo { font-weight: 800; font-size: 14px; }
+
+.novedad-detalle {
+  font-size: 13px;
+  color: #5a5a52;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.novedad-vista .novedad-titulo { font-weight: 600; color: #5a5a52; }
+
+.novedad-hora {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: #5a5a52;
+  font-variant-numeric: tabular-nums;
+}
+
+.novedad-marca {
+  flex: 0 0 auto;
+  width: 40px;
+  border: 0;
+  border-left: 1px solid var(--borde, #e4e4e0);
+  background: none;
+  cursor: pointer;
+  font-size: 15px;
+  color: #5a5a52;
+}
+
+.novedad-marca:hover { background: rgba(0, 0, 0, 0.06); color: #14140F; }
+
+@media (max-width: 520px) {
+  /* En el teléfono el detalle entra en dos líneas en vez de cortarse: la
+     pantalla es angosta y el detalle es justamente lo que dice de qué se
+     trata. */
+  .novedad-detalle { white-space: normal; }
+  .novedad-hora { align-self: flex-start; }
+}
