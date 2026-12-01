@@ -137,7 +137,9 @@ const ETIQUETA_RESULTADO: Record<string, string> = {
 
 const plata = (n: number) => `$${Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
 
-export default function LedgerPage({ permisos }: { permisos: PermisosDeAdmin }) {
+export default function LedgerPage(
+  { permisos, solapaInicial }: { permisos: PermisosDeAdmin; solapaInicial?: string | null },
+) {
   // SÓLO LAS SECCIONES QUE PUEDE PEDIR (09/09/2026).
   //
   // Quien tiene el permiso de mujer a mujer y no el del registro entero ve una
@@ -148,6 +150,28 @@ export default function LedgerPage({ permisos }: { permisos: PermisosDeAdmin }) 
   const soloMujer = permisos.mujer && !permisos.resumen;
   const tabs = soloMujer ? TABS.filter((t) => t.key === 'servicio_mujer') : TABS;
   const [bucket, setBucket] = useState<Bucket>(soloMujer ? 'servicio_mujer' : 'servicio');
+  // LA SOLAPA QUE PIDIÓ LA NOVEDAD (auditoría del 01/12/2026).
+  //
+  // Novedades manda la sección de la operación tocada (`ledger.bucket`), y acá
+  // no se estaba recibiendo: la novedad abría el Resumen en 'servicio' y la
+  // operación quedaba en otra solapa, o sea que tocarla no llevaba "a donde
+  // es". En el panel del teléfono ya funcionaba —allá cada sección es una
+  // pestaña de primer nivel, así que la traducción la hace gruposDelPanel.ts—,
+  // y esta es justo la diferencia que la regla de "la web igual que el panel
+  // del cel" no deja dejar pasar.
+  //
+  // Mismo patrón que ModeracionPage: se valida contra las solapas que esta
+  // persona puede ver, para no dejarla en una lista que el backend le va a
+  // negar, y corre sólo cuando cambia el destino, para no pisar la solapa que
+  // acaba de elegir a mano.
+  useEffect(() => {
+    if (solapaInicial && tabs.some((t) => t.key === solapaInicial)) {
+      setBucket(solapaInicial as Bucket);
+    }
+    // `tabs` se recalcula en cada render: con él en las dependencias esto
+    // correría siempre y pisaría la elección de la persona.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [solapaInicial]);
   const [items, setItems] = useState<LedgerItem[]>([]);
   /** La operación abierta, si hay una. Ver DetalleDeOperacion.tsx. */
   const [abierta, setAbierta] = useState<LedgerItem | null>(null);

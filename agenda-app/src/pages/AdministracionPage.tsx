@@ -149,7 +149,9 @@ export default function AdministracionPage(
           desde otro lado tiene que desaparecer de la cola. */}
       {pestana === 'novedades' && <NovedadesPanel onIr={irA} />}
       {pestana === 'moderacion' && <ModeracionPage permisos={permisos} solapaInicial={solapaDestino} />}
-      {pestana === 'resumen' && <LedgerPage permisos={permisos} />}
+      {/* `solapaInicial` igual que en Moderación: una novedad de una operación
+          tiene que abrir la solapa de SU sección y no la primera. */}
+      {pestana === 'resumen' && <LedgerPage permisos={permisos} solapaInicial={solapaDestino} />}
       {/* LAS DOS COSAS BAJO LA MISMA PESTAÑA, igual que en el celular: allá
           "Saldo a favor" y "Cupones" son dos píldoras del MISMO grupo
           (ver src/utils/gruposDelPanel.ts en la app). Abrir una sexta
