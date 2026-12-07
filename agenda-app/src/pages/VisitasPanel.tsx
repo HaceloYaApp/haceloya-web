@@ -1,0 +1,566 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  collection, deleteDoc, doc, getDoc, onSnapshot, setDoc,
+} from 'firebase/firestore';
+import { auth, db } from '../firebase';
+import { mensajeDeError } from '../utils/erroresDeFirebase';
+import './VisitasPanel.css';
+
+// EL RECORRIDO A PIE, PUERTA POR PUERTA (07/12/2026).
+//
+// Las primeras 100 manzanas de la campaña: el cuadro de 10 × 10 centrado en
+// Simbrón y Marcos Paz, repartido en 50 días de caminata. Esta pantalla dice
+// a dónde ir hoy, en qué orden, y deja anotar qué pasó en cada puerta.
+//
+// EL MAPA ES UN PLANO DIBUJADO, NO MOSAICOS. Los de OpenStreetMap devuelven
+// 418 "Access blocked" cuando el pedido viene de un sitio web —es lo que tiene
+// rota a "Dónde pasa algo"— así que acá el plano se dibuja: la rejilla girada
+// 38°, que es como corren las calles de Devoto, las calles reales con su
+// nombre en la posición medida, y los locales encima. Para caminar un barrio
+// que ya se conoce alcanza de sobra, y además anda sin internet.
+//
+// LOS DATOS LOS SUBE UN SCRIPT. El recorrido se calcula en la computadora a
+// partir del maestro de contactos, que el backend no ve nunca
+// (scripts/subir-recorrido.mjs → recorrido/datos). Acá sólo se lee.
+//
+// LAS MARCAS VAN POR CLAVE ESTABLE, no por posición en la lista: el id del
+// contacto en el maestro. Si fueran por posición, el día que el cuadro cambie
+// de tamaño o entre un rubro nuevo, «visitado» pasaría a señalar otro local y
+// eso no se nota mirando.
+//
+// Es la misma pantalla que la pestaña Visitas del celular.
+
+type Capa = 'c' | 'o' | 'p' | 'd' | 'g';
+
+type Punto = {
+  k: string; n: string; r: string; d: string; t: string;
+  c: Capa; dia: number; m: string; la: number; lo: number; u: number; v: number;
+};
+type Calle = { eje: 'v' | 'h'; pos: number; nombre: string; n: number };
+type Datos = { cuadra: number; lado: number; puntos: Punto[]; calles: Calle[] };
+type Estado = 'visitado' | 'interesado' | 'noatendieron' | 'cerrado' | 'noexiste';
+type Marca = { estado: Estado; cuando: string };
+
+const COLOR: Record<Capa, string> = {
+  c: '#D4A017', o: '#1565C0', p: '#E8590C', d: '#7B3FA0', g: '#9AA0A6',
+};
+const RADIO: Record<Capa, number> = { c: 10, o: 6, p: 8, d: 7, g: 4 };
+const CAPA: Record<Capa, string> = {
+  c: 'curso', o: 'servicio', p: 'proveedor', d: 'demanda', g: 'comercio',
+};
+
+// Cuántas paradas se muestran de una. La lista completa de un día llega a 21 y
+// no se camina leyendo veintiuna: se camina la que sigue. Es una COLA, no un
+// recorte: al marcar una sale y entra la siguiente, porque la ruta se rearma
+// con lo que falta. Son 10 y no otro número porque es el tope de paradas que
+// Google Maps acepta en una URL, así que lo que se ve es exactamente lo que
+// abre el botón del mapa.
+const VENTANA = 10;
+
+const ESTADOS: Array<[Estado, string]> = [
+  ['visitado', 'Visitado'],
+  ['interesado', 'Interesado'],
+  ['noatendieron', 'No atendieron'],
+  ['cerrado', 'Cerró para siempre'],
+  ['noexiste', 'No existe más'],
+];
+const TIT = Object.fromEntries(ESTADOS) as Record<Estado, string>;
+
+const VB_W = 620;
+const VB_H = 600;
+
+/* ---- el orden de caminata: vecino más cercano y después 2-opt -------------
+   Vecino más cercano solo deja cruces; 2-opt los deshace y en un día de
+   quince paradas tarda milisegundos.                                        */
+const dista = (a: Punto, b: Punto) => Math.hypot(a.u - b.u, a.v - b.v);
+
+function ordenar(ps: Punto[]): Punto[] {
+  if (ps.length < 3) return ps.slice();
+  const resto = ps.slice();
+  let act = resto.reduce((a, b) => (a.u + a.v <= b.u + b.v ? a : b));
+  const ruta = [act];
+  resto.splice(resto.indexOf(act), 1);
+  while (resto.length) {
+    let k = 0;
+    for (let i = 1; i < resto.length; i++) {
+      if (dista(act, resto[i]) < dista(act, resto[k])) k = i;
+    }
+    act = resto.splice(k, 1)[0];
+    ruta.push(act);
+  }
+  let mejoro = true;
+  let vueltas = 0;
+  while (mejoro && vueltas++ < 60) {
+    mejoro = false;
+    for (let i = 0; i < ruta.length - 2; i++) {
+      for (let j = i + 2; j < ruta.length - 1; j++) {
+        if (dista(ruta[i], ruta[j]) + dista(ruta[i + 1], ruta[j + 1])
+          < dista(ruta[i], ruta[i + 1]) + dista(ruta[j], ruta[j + 1]) - 0.01) {
+          ruta.splice(i + 1, j - i, ...ruta.slice(i + 1, j + 1).reverse());
+          mejoro = true;
+        }
+      }
+    }
+  }
+  return ruta;
+}
+
+const largo = (r: Punto[]) => r.reduce((m, p, i) => (i ? m + dista(r[i - 1], p) : 0), 0);
+
+export default function VisitasPanel() {
+  const [datos, setDatos] = useState<Datos | null>(null);
+  const [marcas, setMarcas] = useState<Record<string, Marca>>({});
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
+  const [sinDatos, setSinDatos] = useState(false);
+  const [dia, setDia] = useState(1);
+  const [verTodo, setVerTodo] = useState(false);
+  // El comercio gris arranca APAGADO: son 644 locales donde no hay nada que
+  // ofrecer, sólo dejar una calcomanía, y tapaban el plano entero.
+  const [verGrises, setVerGrises] = useState(false);
+  const [verCola, setVerCola] = useState(false);
+  const [solapa, setSolapa] = useState<'pendientes' | Estado>('pendientes');
+  const [elegido, setElegido] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState<Record<string, boolean>>({});
+
+  // La foto del recorrido: se lee una vez, no cambia hasta que se vuelva a subir.
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const snap = await getDoc(doc(db, 'recorrido/datos'));
+        if (!vivo) return;
+        if (!snap.exists()) { setSinDatos(true); return; }
+        const crudo = snap.data()?.json;
+        if (typeof crudo !== 'string') { setSinDatos(true); return; }
+        const d = JSON.parse(crudo) as Datos;
+        setDatos(d);
+        const dias = [...new Set(d.puntos.map((p) => p.dia))].sort((a, b) => a - b);
+        if (dias.length) setDia(dias[0]);
+      } catch (e) {
+        if (vivo) setError(mensajeDeError(e, 'No pude leer el recorrido.'));
+      } finally {
+        if (vivo) setCargando(false);
+      }
+    })();
+    return () => { vivo = false; };
+  }, []);
+
+  // Las marcas, en vivo: lo que se marca en la calle desde el teléfono aparece
+  // acá sin recargar, y al revés.
+  useEffect(() => {
+    const unsub = onSnapshot(
+      collection(db, 'recorridoVisitas'),
+      (snap) => {
+        const m: Record<string, Marca> = {};
+        snap.forEach((f) => {
+          const v = f.data() as Marca;
+          if (v?.estado) m[f.id] = { estado: v.estado, cuando: v.cuando };
+        });
+        setMarcas(m);
+      },
+      (e) => setError(mensajeDeError(e, 'No pude leer las visitas marcadas.')),
+    );
+    return unsub;
+  }, []);
+
+  // `?? []` crearía un array nuevo en cada render y con él se rearmaría la
+  // ruta entera: memorizado, se rearma sólo cuando cambia el recorrido.
+  const puntos = useMemo(() => datos?.puntos ?? [], [datos]);
+  const dias = useMemo(
+    () => [...new Set(puntos.map((p) => p.dia))].sort((a, b) => a - b),
+    [puntos],
+  );
+
+  const visitable = useCallback(
+    (p: Punto) => p.c !== 'g' || verGrises,
+    [verGrises],
+  );
+
+  const base = useMemo(
+    () => (verTodo ? puntos : puntos.filter((p) => p.dia === dia)).filter(visitable),
+    [puntos, verTodo, dia, visitable],
+  );
+
+  // La ruta se arma SÓLO con lo que falta: un local ya marcado no se vuelve a
+  // caminar, y dejarlo adentro alargaba el recorrido por gusto.
+  const ruta = useMemo(
+    () => ordenar(base.filter((p) => !marcas[p.k])),
+    [base, marcas],
+  );
+  const proximo = ruta[0] ?? null;
+
+  const marcar = useCallback(async (p: Punto, estado: Estado) => {
+    if (guardando[p.k]) return;
+    const quita = marcas[p.k]?.estado === estado;
+    setGuardando((g) => ({ ...g, [p.k]: true }));
+    try {
+      const ref = doc(db, 'recorridoVisitas', p.k);
+      if (quita) await deleteDoc(ref);
+      else {
+        await setDoc(ref, {
+          estado,
+          cuando: new Date().toISOString(),
+          nombre: p.n.slice(0, 120),
+          dia: p.dia,
+          quien: auth.currentUser?.uid ?? '',
+        });
+      }
+    } catch (e) {
+      setError(mensajeDeError(e, 'No pude guardar la marca.'));
+    } finally {
+      setGuardando((g) => { const n = { ...g }; delete n[p.k]; return n; });
+    }
+  }, [guardando, marcas]);
+
+  const cambiarDia = (d: number) => {
+    if (!dias.length) return;
+    setDia(Math.min(Math.max(d, dias[0]), dias[dias.length - 1]));
+    setSolapa('pendientes');
+    setVerCola(false);
+    setElegido(null);
+  };
+
+  const abrirMaps = () => {
+    const ps = ruta.slice(0, VENTANA);
+    if (!ps.length) return;
+    window.open(
+      `https://www.google.com/maps/dir/${ps.map((p) => `${p.la},${p.lo}`).join('/')}/data=!4m2!4b1!4e2`,
+      '_blank',
+      'noopener',
+    );
+  };
+
+  if (cargando) return <p className="admin-loading">Cargando el recorrido…</p>;
+
+  if (sinDatos) {
+    return (
+      <p className="admin-warn">
+        Todavía no se subió ningún recorrido. Se calcula en la computadora
+        (<code>recorrido.py</code> y <code>panel.py</code>) y se sube con{' '}
+        <code>node scripts/subir-recorrido.mjs</code>.
+      </p>
+    );
+  }
+  if (!datos) return <p className="admin-error">{error || 'No pude leer el recorrido.'}</p>;
+
+  /* ---- el plano ---------------------------------------------------------- */
+  const mitad = (datos.lado * datos.cuadra) / 2;
+  const izq = 40; const der = 112; const arr = 46; const aba = 34;
+  const k = Math.min((VB_W - izq - der) / (mitad * 2), (VB_H - arr - aba) / (mitad * 2));
+  const X = (u: number) => izq + (u + mitad) * k;
+  const Y = (v: number) => VB_H - aba - (v + mitad) * k;
+
+  const orden = new Map(ruta.map((p, i) => [p.k, i + 1]));
+  const enElPlano = puntos.filter((p) => visitable(p) && (verTodo || p.dia === dia));
+  const otrosDias = verTodo ? [] : puntos.filter((p) => visitable(p) && p.dia !== dia);
+  const sel = elegido ? puntos.find((p) => p.k === elegido) ?? null : null;
+
+  const conEstado = (e: Estado) => puntos.filter((p) => marcas[p.k]?.estado === e);
+  const hechos = base.filter((p) => marcas[p.k]).length;
+  const km = (largo(ruta) / 1000).toFixed(2);
+  const enLista = verCola ? ruta : ruta.slice(0, VENTANA);
+  const sobran = ruta.length - VENTANA;
+
+  const botonesDeEstado = (p: Punto) => (
+    <div className="vis-acciones">
+      {ESTADOS.map(([e, t]) => (
+        <button
+          key={e}
+          type="button"
+          className="vis-boton"
+          aria-pressed={marcas[p.k]?.estado === e}
+          disabled={!!guardando[p.k]}
+          onClick={() => void marcar(p, e)}
+        >
+          {t}
+        </button>
+      ))}
+    </div>
+  );
+
+  const ficha = (p: Punto, n: number | null, esProximo: boolean) => (
+    <li key={p.k} className={esProximo ? 'vis-proximo' : undefined}>
+      <div className="vis-fila">
+        <span className="vis-orden" style={{ background: COLOR[p.c] }}>
+          {n == null ? '·' : n}
+        </span>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="vis-nom">{esProximo ? '▶ ' : ''}{p.n}</div>
+          <div className="vis-meta">
+            {p.r}{p.d ? ` · ${p.d}` : ''}{p.m ? ` · manzana ${p.m}` : ''}
+          </div>
+          <div className="vis-meta">
+            día {p.dia}
+            {p.t ? <> · <a href={`tel:${p.t}`}>{p.t}</a></> : null}
+            {' · '}
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${p.la},${p.lo}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              mapa
+            </a>
+          </div>
+          {botonesDeEstado(p)}
+        </div>
+      </div>
+    </li>
+  );
+
+  return (
+    <>
+      <div className="vis-barra">
+        <label className="admin-sub">
+          Día{' '}
+          <select value={dia} onChange={(e) => cambiarDia(Number(e.target.value))}>
+            {dias.map((d) => (
+              <option key={d} value={d}>
+                {d} — {puntos.filter((p) => p.dia === d && p.c !== 'g').length} para hablar
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="vis-boton" onClick={() => cambiarDia(dia - 1)}>←</button>
+        <button type="button" className="vis-boton" onClick={() => cambiarDia(dia + 1)}>→</button>
+        <button
+          type="button"
+          className="vis-boton"
+          aria-pressed={verTodo}
+          onClick={() => { setVerTodo(!verTodo); setElegido(null); }}
+        >
+          Ver todo el cuadro
+        </button>
+        <button
+          type="button"
+          className="vis-boton"
+          aria-pressed={verGrises}
+          onClick={() => { setVerGrises(!verGrises); setElegido(null); }}
+        >
+          Mostrar comercio
+        </button>
+        <button type="button" className="vis-boton" onClick={abrirMaps}>
+          Google Maps
+        </button>
+      </div>
+
+      {error ? <p className="admin-error">{error}</p> : null}
+
+      <div className="vis-cuerpo">
+        <section className="admin-card">
+          <h2>{verTodo ? 'El cuadro entero' : `El plano del día ${dia}`}</h2>
+          <div className="vis-plano">
+            <svg viewBox={`0 0 ${VB_W} ${VB_H}`} role="img" aria-label="Plano del recorrido">
+              {datos.calles
+                .filter((c) => c.pos >= -mitad - 30 && c.pos <= mitad + 30)
+                .map((c, i) => {
+                  const a = c.eje === 'v'
+                    ? [X(-mitad), Y(c.pos), X(mitad), Y(c.pos)]
+                    : [X(c.pos), Y(-mitad), X(c.pos), Y(mitad)];
+                  const tx = c.eje === 'v' ? X(mitad) + 5 : X(c.pos);
+                  const ty = c.eje === 'v' ? Y(c.pos) + 3 : Y(mitad) - 8;
+                  return (
+                    <g key={`${c.eje}-${c.pos}-${i}`}>
+                      <line className="vis-calle" x1={a[0]} y1={a[1]} x2={a[2]} y2={a[3]} />
+                      <text
+                        className="vis-nombre-calle"
+                        x={tx}
+                        y={ty}
+                        transform={c.eje === 'h' ? `rotate(-90 ${tx} ${ty})` : undefined}
+                      >
+                        {c.nombre}
+                      </text>
+                    </g>
+                  );
+                })}
+
+              {Array.from({ length: datos.lado + 1 }, (_, i) => -mitad + i * datos.cuadra)
+                .map((p) => (
+                  <g key={`rej-${p}`}>
+                    <line className="vis-rejilla" x1={X(p)} y1={Y(-mitad)} x2={X(p)} y2={Y(mitad)} />
+                    <line className="vis-rejilla" x1={X(-mitad)} y1={Y(p)} x2={X(mitad)} y2={Y(p)} />
+                  </g>
+                ))}
+
+              {ruta.length > 1 ? (
+                <path
+                  className="vis-ruta"
+                  d={`M ${ruta.map((p) => `${X(p.u)} ${Y(p.v)}`).join(' L ')}`}
+                />
+              ) : null}
+
+              {/* los de los otros días quedan apagados, para no perder de vista el barrio */}
+              {otrosDias.map((p) => (
+                <circle
+                  key={`o-${p.k}`}
+                  className="vis-pin vis-pin-otrodia"
+                  cx={X(p.u)}
+                  cy={Y(p.v)}
+                  r={2.4}
+                  fill={COLOR[p.c]}
+                  onClick={() => setElegido(p.k)}
+                />
+              ))}
+
+              {enElPlano.map((p) => {
+                const n = orden.get(p.k);
+                return (
+                  <g key={p.k}>
+                    <circle
+                      className={`vis-pin${marcas[p.k] ? ' vis-pin-marcado' : ''}`}
+                      cx={X(p.u)}
+                      cy={Y(p.v)}
+                      r={RADIO[p.c]}
+                      fill={COLOR[p.c]}
+                      onClick={() => setElegido(p.k)}
+                    />
+                    {n && RADIO[p.c] >= 6 && ruta.length <= 60 ? (
+                      <text className="vis-num" x={X(p.u)} y={Y(p.v) + 3} textAnchor="middle">
+                        {n}
+                      </text>
+                    ) : null}
+                  </g>
+                );
+              })}
+
+              {proximo ? (
+                <circle
+                  className="vis-anillo"
+                  cx={X(proximo.u)}
+                  cy={Y(proximo.v)}
+                  r={RADIO[proximo.c] + 5}
+                />
+              ) : null}
+            </svg>
+
+            {sel ? (
+              <div
+                className="vis-globo"
+                style={{
+                  left: `${Math.min(86, Math.max(14, (X(sel.u) / VB_W) * 100))}%`,
+                  top: `${(Y(sel.v) / VB_H) * 100}%`,
+                  transform: 'translate(-50%, calc(-100% - 14px))',
+                }}
+              >
+                <button
+                  type="button"
+                  className="vis-globo-x"
+                  onClick={() => setElegido(null)}
+                  aria-label="Cerrar"
+                >
+                  ✕
+                </button>
+                <b className="vis-globo-tit">{sel.n}</b>
+                <div className="vis-meta">
+                  {sel.r} · {CAPA[sel.c]}{sel.m ? ` · manzana ${sel.m}` : ''}
+                </div>
+                {sel.d ? <div className="vis-meta">{sel.d}</div> : null}
+                {sel.t ? <div><a href={`tel:${sel.t}`}>{sel.t}</a></div> : null}
+                <div className="vis-meta">
+                  día {sel.dia}
+                  {marcas[sel.k] ? <> · <b>{TIT[marcas[sel.k].estado]}</b></> : null}
+                </div>
+                {botonesDeEstado(sel)}
+                <div style={{ marginTop: 5 }}>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${sel.la},${sel.lo}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    ver en Google Maps
+                  </a>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="vis-leyenda">
+            <span><i className="vis-punto" style={{ background: COLOR.c }} />Cursos y academias</span>
+            <span><i className="vis-punto" style={{ background: COLOR.o }} />Servicios · Actividades · Turnos</span>
+            <span><i className="vis-punto" style={{ background: COLOR.p }} />Proveedores</span>
+            <span><i className="vis-punto" style={{ background: COLOR.d }} />Demanda (inmobiliarias, arquitectos)</span>
+            <span><i className="vis-punto" style={{ background: COLOR.g }} />Comercio (calcomanía)</span>
+            <span><i className="vis-punto" style={{ background: 'transparent', border: '2px solid #1E7E45' }} />El próximo</span>
+          </div>
+          <p className="admin-sub" style={{ marginTop: 8 }}>
+            Girado 38°, que es como corren las calles de Devoto: cada celda es una
+            manzana. El número adentro del punto es el orden de caminata y el anillo
+            verde marca el próximo. Tocá cualquier punto para ver la ficha.
+          </p>
+        </section>
+
+        <section className="admin-card">
+          <div className="vis-solapas">
+            <button
+              type="button"
+              className="vis-boton"
+              aria-pressed={solapa === 'pendientes'}
+              onClick={() => setSolapa('pendientes')}
+            >
+              Pendientes ({ruta.length})
+            </button>
+            {ESTADOS.map(([e, t]) => (
+              <button
+                key={e}
+                type="button"
+                className="vis-boton"
+                aria-pressed={solapa === e}
+                onClick={() => setSolapa(e)}
+              >
+                {t} ({conEstado(e).length})
+              </button>
+            ))}
+          </div>
+
+          {solapa !== 'pendientes' ? (
+            conEstado(solapa).length ? (
+              <ul className="vis-lista">
+                {conEstado(solapa)
+                  .sort((a, b) => String(marcas[b.k]?.cuando || '')
+                    .localeCompare(String(marcas[a.k]?.cuando || '')))
+                  .map((p) => ficha(p, null, false))}
+              </ul>
+            ) : (
+              <p className="admin-sub">Todavía no marcaste ninguno como «{TIT[solapa]}».</p>
+            )
+          ) : (
+            <>
+              <div className="vis-cifras">
+                <span className="vis-cifra"><b>{ruta.length}</b><span>pendientes</span></span>
+                <span className="vis-cifra"><b>{hechos}</b><span>marcados</span></span>
+                <span className="vis-cifra"><b>{km} km</b><span>a pie</span></span>
+              </div>
+              <div className="vis-barra-progreso">
+                <i style={{ width: `${base.length ? (hechos / base.length) * 100 : 0}%` }} />
+              </div>
+              {ruta.length ? (
+                <>
+                  <ul className="vis-lista">
+                    {enLista.map((p, i) => ficha(p, i + 1, i === 0))}
+                  </ul>
+                  {sobran > 0 ? (
+                    <p className="admin-sub" style={{ marginTop: 9 }}>
+                      {verCola ? null : (
+                        <>Quedan <b>{sobran}</b> más en este día; entran solas a medida que marcás.{' '}</>
+                      )}
+                      <button
+                        type="button"
+                        className="vis-boton"
+                        aria-pressed={verCola}
+                        onClick={() => setVerCola(!verCola)}
+                      >
+                        {verCola ? `Mostrar sólo las ${VENTANA} que siguen` : `Ver las ${ruta.length}`}
+                      </button>
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <p className="admin-sub">No queda nada pendiente acá. 🎉</p>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}

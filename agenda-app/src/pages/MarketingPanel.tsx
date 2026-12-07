@@ -11,6 +11,7 @@ import QueFalta from './QueFalta';
 import TextosCampana from './TextosCampana';
 import Difusion from './Difusion';
 import MapaBloques from './MapaBloques';
+import VisitasPanel from './VisitasPanel';
 import './LedgerPage.css';
 
 // DE DÓNDE VIENE LA GENTE.
@@ -154,6 +155,10 @@ const SOLAPAS = [
   // qué mensaje funciona, la otra en qué barrio ya se mandó y dónde tocan los
   // afiches.
   { key: 'bloques' as const, label: 'Mapa de la campaña' },
+  // LA CALLE. Va pegada al mapa de la campaña porque es el mismo trabajo a
+  // otra escala: aquél dice en qué pedazo de ciudad se mandó, ésta dice a qué
+  // puerta hay que tocar hoy y qué pasó en cada una.
+  { key: 'visitas' as const, label: 'Visitas' },
   // Los textos de la campaña directa. Va último porque no se consulta todos
   // los días: se lee cuando hay que copiar un mensaje, no para decidir nada.
   { key: 'textos' as const, label: 'Textos' },
@@ -814,6 +819,7 @@ export default function MarketingPanel() {
       {solapa === 'falta' && <QueFalta />}
       {solapa === 'difusion' && <Difusion />}
       {solapa === 'bloques' && <MapaBloques />}
+      {solapa === 'visitas' && <VisitasPanel />}
       {solapa === 'textos' && <TextosCampana />}
     </>
   );

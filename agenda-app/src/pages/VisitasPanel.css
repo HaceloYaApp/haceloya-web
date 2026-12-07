@@ -1,0 +1,119 @@
+/* LA PESTAÑA «VISITAS»: el recorrido a pie, puerta por puerta.
+   Es la misma pantalla que la del celular (src/screens/panel/Visitas.tsx).  */
+
+.vis-barra {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.vis-barra select,
+.vis-boton {
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink, #14140F);
+  background: var(--card, #FBFAF5);
+  border: 1px solid var(--borde, #d8d8d8);
+  border-radius: 8px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.vis-boton[aria-pressed='true'] {
+  background: var(--yellow, #FFC800);
+  border-color: var(--ink, #14140F);
+  font-weight: 800;
+}
+
+.vis-cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .vis-cuerpo { grid-template-columns: minmax(0, 1fr); }
+}
+
+.vis-plano { position: relative; }
+.vis-plano svg { width: 100%; height: auto; display: block; }
+
+.vis-calle { stroke: #d9d4c9; stroke-width: 9; stroke-linecap: round; }
+.vis-rejilla { stroke: #D4A017; stroke-width: 1; opacity: 0.42; fill: none; }
+.vis-nombre-calle { font: 600 9px system-ui; fill: #5f6368; }
+.vis-ruta {
+  stroke: #1565C0; stroke-width: 2; fill: none;
+  stroke-dasharray: 5 4; opacity: 0.7;
+}
+.vis-pin { stroke: #000; stroke-width: 1.1; cursor: pointer; }
+.vis-pin-marcado { opacity: 0.28; }
+.vis-pin-otrodia { opacity: 0.3; }
+.vis-anillo { fill: none; stroke: #1E7E45; stroke-width: 3.5; pointer-events: none; }
+.vis-num { font: 700 9px system-ui; fill: #fff; pointer-events: none; }
+
+.vis-globo {
+  position: absolute;
+  z-index: 9;
+  width: 250px;
+  background: var(--bg, #fff);
+  border: 2px solid var(--yellow-deep, #E0AC00);
+  border-radius: 11px;
+  padding: 9px 11px;
+  font-size: 13px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.25);
+}
+
+.vis-globo-x {
+  position: absolute; top: 2px; right: 8px;
+  cursor: pointer; opacity: 0.55; background: none; border: 0;
+  font-size: 14px; line-height: 1; padding: 2px;
+}
+
+.vis-globo-tit { display: block; font-size: 14.5px; margin-bottom: 2px; padding-right: 14px; }
+
+.vis-solapas { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+.vis-solapas .vis-boton { padding: 4px 9px; font-size: 12.5px; border-radius: 999px; }
+
+.vis-lista { list-style: none; margin: 0; padding: 0; }
+.vis-lista li { border-bottom: 1px solid var(--borde, #e4e1da); padding: 9px 0; }
+.vis-lista li:last-child { border-bottom: 0; }
+.vis-proximo {
+  background: rgba(30, 126, 69, 0.1);
+  border-left: 4px solid #1E7E45;
+  padding-left: 9px;
+  border-radius: 8px;
+}
+
+.vis-fila { display: flex; gap: 9px; align-items: baseline; }
+.vis-orden {
+  font: 700 11px/1.9 system-ui;
+  min-width: 22px; height: 22px;
+  text-align: center; border-radius: 50%;
+  color: #000; flex: none;
+}
+.vis-nom { font-weight: 800; }
+.vis-meta { font-size: 12px; opacity: 0.75; }
+.vis-acciones { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.vis-acciones .vis-boton { padding: 3px 8px; font-size: 11.5px; border-radius: 999px; }
+
+.vis-barra-progreso {
+  height: 7px; background: var(--borde, #e4e1da);
+  border-radius: 999px; overflow: hidden; margin: 4px 0 11px;
+}
+.vis-barra-progreso i { display: block; height: 100%; background: var(--yellow, #FFC800); }
+
+.vis-cifras { display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 5px; }
+.vis-cifra b { display: block; font-size: 20px; line-height: 1.1; }
+.vis-cifra span { font-size: 11.5px; opacity: 0.7; }
+
+.vis-leyenda {
+  display: flex; gap: 11px; flex-wrap: wrap;
+  font-size: 12px; opacity: 0.8; margin-top: 8px;
+}
+.vis-punto {
+  display: inline-block; width: 10px; height: 10px;
+  border-radius: 50%; margin-right: 4px; vertical-align: -1px;
+}
