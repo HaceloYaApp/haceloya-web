@@ -140,6 +140,9 @@ export default function VisitasPanel() {
   const [verCola, setVerCola] = useState(false);
   const [solapa, setSolapa] = useState<'pendientes' | Estado>('pendientes');
   const [elegido, setElegido] = useState<string | null>(null);
+  // El discurso abierto, con el local que lo abrió: el título dice a quién se
+  // lo vas a decir, que es la diferencia entre leer un texto y ensayarlo.
+  const [verDiscurso, setVerDiscurso] = useState<Punto | null>(null);
   const [guardando, setGuardando] = useState<Record<string, boolean>>({});
   // Los discursos editados en la pestaña «Discursos». Si todavía no se guardó
   // ninguno —o si no se pudieron leer— quedan los del código: en la calle, un
@@ -197,6 +200,18 @@ export default function VisitasPanel() {
       .catch(() => { /* se queda con los del código */ });
     return () => { vivo = false; };
   }, []);
+
+  // Escape cierra el discurso. En pantalla completa Escape además sale de
+  // ella, así que el orden importa: si el discurso está abierto se cierra sólo
+  // el discurso y la pantalla completa queda como estaba.
+  useEffect(() => {
+    if (!verDiscurso) return undefined;
+    const f = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); setVerDiscurso(null); }
+    };
+    window.addEventListener('keydown', f, true);
+    return () => window.removeEventListener('keydown', f, true);
+  }, [verDiscurso]);
 
   // Salir de pantalla completa con Escape no dispara ningún click nuestro, así
   // que el botón se quedaría diciendo "Volver" para siempre.
@@ -365,6 +380,13 @@ export default function VisitasPanel() {
 
   const botonesDeEstado = (p: Punto) => (
     <div className="vis-acciones">
+      <button
+        type="button"
+        className="vis-boton vis-boton-speech"
+        onClick={() => setVerDiscurso(p)}
+      >
+        Qué decir
+      </button>
       {ESTADOS.map(([e, t]) => (
         <button
           key={e}
@@ -623,6 +645,14 @@ export default function VisitasPanel() {
                 {sel.d ? <div className="vis-meta">{sel.d}</div> : null}
                 <p className="vis-gancho">
                   <b>Speech {speech.porCapa[sel.c].letra}</b> — «{speech.porCapa[sel.c].gancho}»
+                  {' '}
+                  <button
+                    type="button"
+                    className="vis-boton vis-boton-speech"
+                    onClick={() => setVerDiscurso(sel)}
+                  >
+                    Ver el discurso
+                  </button>
                 </p>
                 {sel.t ? <div><a href={`tel:${sel.t}`}>{sel.t}</a></div> : null}
                 <div className="vis-meta">
@@ -638,6 +668,64 @@ export default function VisitasPanel() {
                   >
                     ver en Google Maps
                   </a>
+                </div>
+              </div>
+            ) : null}
+
+            {/* EL DISCURSO, EN UN CUADRO SOBRE TODO LO DEMÁS.
+                Va adentro del plano a propósito, aunque se abra desde la lista:
+                en pantalla completa el navegador sólo dibuja lo que está dentro
+                del elemento que la pidió, así que un modal colgado de la raíz
+                no se vería justo cuando más falta hace —parado en la puerta con
+                el plano a pantalla entera—. Es `position: fixed`, así que tapa
+                la ventana igual esté donde esté en el documento. */}
+            {verDiscurso ? (
+              <div
+                className="vis-modal-fondo"
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Qué decir en ${verDiscurso.n}`}
+                onClick={() => setVerDiscurso(null)}
+              >
+                <div className="vis-modal" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    className="vis-globo-x"
+                    onClick={() => setVerDiscurso(null)}
+                    aria-label="Cerrar"
+                  >
+                    ✕
+                  </button>
+                  <p className="vis-modal-quien">
+                    <span
+                      className="vis-punto"
+                      style={{ background: COLOR[verDiscurso.c] }}
+                    />
+                    {verDiscurso.n} · {verDiscurso.r}
+                  </p>
+                  <h3 className="vis-modal-tit">
+                    Speech {speech.porCapa[verDiscurso.c].letra} ·{' '}
+                    {speech.porCapa[verDiscurso.c].titulo}
+                  </h3>
+
+                  <h4 className="vis-modal-paso">1 · La entrada</h4>
+                  <p className="vis-modal-texto">{speech.entrada}</p>
+
+                  <h4 className="vis-modal-paso">2 · Lo que cambia según el local</h4>
+                  <p className="vis-modal-texto">{speech.porCapa[verDiscurso.c].texto}</p>
+
+                  <h4 className="vis-modal-paso">3 · El cierre</h4>
+                  <p className="vis-modal-texto">{speech.cierre}</p>
+
+                  <details className="vis-modal-obj">
+                    <summary>Si te ponen un pero</summary>
+                    <p className="vis-modal-texto">{speech.objeciones}</p>
+                  </details>
+
+                  <p className="admin-sub" style={{ marginTop: 12 }}>
+                    Menos de 40 segundos. Si a los 40 no hay interés, dejás la
+                    calcomanía y seguís: volver otro día no cuesta nada.
+                  </p>
                 </div>
               </div>
             ) : null}
