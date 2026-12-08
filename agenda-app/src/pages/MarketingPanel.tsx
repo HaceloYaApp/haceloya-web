@@ -493,11 +493,22 @@ export default function MarketingPanel() {
                       <div className="admin-sub">desde siempre</div>
                     </div>
                     <div>
+                      {/* DE LOS QUE ENTRARON, CUÁNTOS TOCARON DESCARGAR.
+                          Antes acá iba `datos.total`, que son TODOS los
+                          escaneos del período —afiches, calcomanías, la
+                          camioneta— contra las visitas a la página. Son dos
+                          cosas distintas: con 377 escaneos y 1 visita daba
+                          37.700 %, un número que no quiere decir nada.
+                          El numerador correcto es el único que sale de la
+                          portada: el botón de descarga, que viaja como
+                          `web-lanzamiento`. */}
                       <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>
-                        {datos.pagina ? porcentaje(datos.total, datos.pagina) : '—'}
+                        {datos.pagina
+                          ? porcentaje(datos.canales?.['web-lanzamiento'] || 0, datos.pagina)
+                          : '—'}
                       </div>
                       <div className="admin-sub">
-                        {datos.pagina ? 'de los que entraron, escanearon o tocaron descargar' : 'todavía nadie entró'}
+                        {datos.pagina ? 'de los que entraron, tocaron descargar' : 'todavía nadie entró'}
                       </div>
                     </div>
                   </div>
