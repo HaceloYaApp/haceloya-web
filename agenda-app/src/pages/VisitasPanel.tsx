@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   collection, deleteDoc, doc, getDoc, onSnapshot, setDoc,
 } from 'firebase/firestore';
@@ -49,6 +49,13 @@ const COLOR: Record<Capa, string> = {
   c: '#D4A017', o: '#1565C0', p: '#E8590C', d: '#7B3FA0', g: '#9AA0A6',
 };
 const RADIO: Record<Capa, number> = { c: 10, o: 6, p: 8, d: 7, g: 4 };
+// EN QUÉ ORDEN SE PINTAN. El que tiene el número más alto va primero, o sea
+// abajo: así un comercio gris nunca tapa un curso, y el local al que hay que
+// entrar queda siempre encima del que sólo lleva calcomanía. Sin esto los
+// puntos salen en el orden del archivo y dos locales de la misma cuadra —a
+// doce metros, que en el plano es la mitad de un punto— se esconden uno al
+// otro: el primero de la caminata puede quedar debajo del segundo.
+const ORDEN: Record<Capa, number> = { c: 0, o: 1, p: 2, d: 3, g: 4 };
 const CAPA: Record<Capa, string> = {
   c: 'curso', o: 'servicio', p: 'proveedor', d: 'demanda', g: 'comercio',
 };
@@ -143,6 +150,19 @@ export default function VisitasPanel() {
   const [solapa, setSolapa] = useState<'pendientes' | Estado>('pendientes');
   const [elegido, setElegido] = useState<string | null>(null);
   const [guardando, setGuardando] = useState<Record<string, boolean>>({});
+  // LA VENTANA DEL PLANO. Es el viewBox del SVG, no una transformación CSS:
+  // así el zoom no pixela nada —las calles y los puntos se vuelven a dibujar
+  // al tamaño nuevo— y los nombres de calle siguen legibles a cualquier
+  // acercamiento, que es justo para lo que se acerca.
+  const [vista, setVista] = useState({ x: 0, y: 0, w: VB_W, h: VB_H });
+  const [grande, setGrande] = useState(false);
+  const cajaRef = useRef<HTMLDivElement | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  // El arrastre: desde dónde se empezó y cuánto se movió. Lo segundo es lo que
+  // distingue "arrastré el plano" de "toqué un local": sin eso, soltar el dedo
+  // encima de un punto después de mover el mapa abriría su ficha.
+  const arrastre = useRef<{ x: number; y: number; vx: number; vy: number; movido: number } | null>(null);
+  const ultimoMovido = useRef(0);
 
   // La foto del recorrido: se lee una vez, no cambia hasta que se vuelva a subir.
   useEffect(() => {
@@ -173,6 +193,14 @@ export default function VisitasPanel() {
       }
     })();
     return () => { vivo = false; };
+  }, []);
+
+  // Salir de pantalla completa con Escape no dispara ningún click nuestro, así
+  // que el botón se quedaría diciendo "Volver" para siempre.
+  useEffect(() => {
+    const f = () => setGrande(document.fullscreenElement === cajaRef.current);
+    document.addEventListener('fullscreenchange', f);
+    return () => document.removeEventListener('fullscreenchange', f);
   }, []);
 
   // Las marcas, en vivo: lo que se marca en la calle desde el teléfono aparece
@@ -269,6 +297,36 @@ export default function VisitasPanel() {
     );
   };
 
+  // Acercar o alejar alrededor de un punto de la pantalla (el cursor, o el
+  // centro si no hay). `factor` < 1 acerca.
+  const acercar = useCallback((factor: number, cx?: number, cy?: number) => {
+    setVista((v) => {
+      // El tope de acercamiento es 1/12 del cuadro: más que eso es mirar una
+      // manzana y media y perder toda referencia de dónde se está.
+      const w = Math.min(VB_W, Math.max(VB_W / 12, v.w * factor));
+      const h = w * (VB_H / VB_W);
+      const px = cx === undefined ? 0.5 : cx;
+      const py = cy === undefined ? 0.5 : cy;
+      return {
+        w,
+        h,
+        x: v.x + (v.w - w) * px,
+        y: v.y + (v.h - h) * py,
+      };
+    });
+  }, []);
+
+  const resetVista = useCallback(() => setVista({ x: 0, y: 0, w: VB_W, h: VB_H }), []);
+
+  // PANTALLA COMPLETA DE VERDAD, no un div grande: en el teléfono es la
+  // diferencia entre ver el plano y verlo con la barra del navegador encima.
+  const pantallaCompleta = useCallback(() => {
+    const caja = cajaRef.current;
+    if (!caja) return;
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void caja.requestFullscreen?.().catch(() => { /* el navegador puede negarlo */ });
+  }, []);
+
   if (cargando) return <p className="admin-loading">Cargando el recorrido…</p>;
 
   if (sinDatos) {
@@ -290,7 +348,9 @@ export default function VisitasPanel() {
   const Y = (v: number) => VB_H - aba - (v + mitad) * k;
 
   const orden = new Map(ruta.map((p, i) => [p.k, i + 1]));
-  const enElPlano = puntos.filter((p) => visitable(p) && (verTodo || p.dia === dia));
+  const enElPlano = puntos
+    .filter((p) => visitable(p) && (verTodo || p.dia === dia))
+    .sort((a, b) => ORDEN[b.c] - ORDEN[a.c]);
   const otrosDias = verTodo ? [] : puntos.filter((p) => visitable(p) && p.dia !== dia);
   const sel = elegido ? puntos.find((p) => p.k === elegido) ?? null : null;
 
@@ -391,8 +451,62 @@ export default function VisitasPanel() {
       <div className="vis-cuerpo">
         <section className="admin-card">
           <h2>{verTodo ? 'El cuadro entero' : `El plano del día ${dia}`}</h2>
-          <div className="vis-plano">
-            <svg viewBox={`0 0 ${VB_W} ${VB_H}`} role="img" aria-label="Plano del recorrido">
+          {/* LAS REFERENCIAS, ARRIBA DEL PLANO Y COMO TEXTO CORRIDO. En una
+              fila de seis columnas cada una quedaba angosta y partida en dos
+              renglones; así fluyen una al lado de la otra y bajan solas
+              cuando no entran. Arriba y no abajo porque se leen ANTES de
+              mirar el plano: son la clave de los colores. */}
+          <p className="vis-leyenda">
+            <span><i className="vis-punto" style={{ background: COLOR.c }} />Cursos y academias</span>
+            <span><i className="vis-punto" style={{ background: COLOR.o }} />Servicios · Actividades · Turnos</span>
+            <span><i className="vis-punto" style={{ background: COLOR.p }} />Proveedores</span>
+            <span><i className="vis-punto" style={{ background: COLOR.d }} />Demanda (inmobiliarias, arquitectos)</span>
+            <span><i className="vis-punto" style={{ background: COLOR.g }} />Comercio (calcomanía)</span>
+            <span><i className="vis-punto" style={{ background: 'transparent', border: '2px solid #1E7E45' }} />El próximo</span>
+          </p>
+          <div className={`vis-plano${grande ? ' vis-plano-grande' : ''}`} ref={cajaRef}>
+            <div className="vis-zoom">
+              <button type="button" className="vis-boton" onClick={() => acercar(1 / 1.4)} aria-label="Acercar">+</button>
+              <button type="button" className="vis-boton" onClick={() => acercar(1.4)} aria-label="Alejar">−</button>
+              <button type="button" className="vis-boton" onClick={resetVista}>Todo</button>
+              <button type="button" className="vis-boton" onClick={pantallaCompleta}>
+                {grande ? 'Volver' : 'Pantalla completa'}
+              </button>
+            </div>
+            <svg
+              ref={svgRef}
+              viewBox={`${vista.x} ${vista.y} ${vista.w} ${vista.h}`}
+              role="img"
+              aria-label="Plano del recorrido"
+              style={{ touchAction: 'none', cursor: arrastre.current ? 'grabbing' : 'grab' }}
+              onWheel={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                acercar(e.deltaY > 0 ? 1.18 : 1 / 1.18,
+                  (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+              }}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                arrastre.current = { x: e.clientX, y: e.clientY, vx: vista.x, vy: vista.y, movido: 0 };
+              }}
+              onPointerMove={(e) => {
+                const a = arrastre.current;
+                if (!a) return;
+                const r = e.currentTarget.getBoundingClientRect();
+                const dx = e.clientX - a.x;
+                const dy = e.clientY - a.y;
+                a.movido = Math.max(a.movido, Math.abs(dx) + Math.abs(dy));
+                setVista((v) => ({
+                  ...v,
+                  x: a.vx - (dx / r.width) * v.w,
+                  y: a.vy - (dy / r.height) * v.h,
+                }));
+              }}
+              onPointerUp={() => {
+                ultimoMovido.current = arrastre.current?.movido ?? 0;
+                arrastre.current = null;
+              }}
+              onPointerCancel={() => { arrastre.current = null; }}
+            >
               {datos.calles
                 .filter((c) => c.pos >= -mitad - 30 && c.pos <= mitad + 30)
                 .map((c, i) => {
@@ -440,28 +554,32 @@ export default function VisitasPanel() {
                   cy={Y(p.v)}
                   r={2.4}
                   fill={COLOR[p.c]}
-                  onClick={() => setElegido(p.k)}
+                  onClick={() => { if (ultimoMovido.current < 6) setElegido(p.k); }}
                 />
               ))}
 
-              {enElPlano.map((p) => {
+              {enElPlano.map((p) => (
+                <circle
+                  key={p.k}
+                  className={`vis-pin${marcas[p.k] ? ' vis-pin-marcado' : ''}`}
+                  cx={X(p.u)}
+                  cy={Y(p.v)}
+                  r={RADIO[p.c]}
+                  fill={COLOR[p.c]}
+                  onClick={() => { if (ultimoMovido.current < 6) setElegido(p.k); }}
+                />
+              ))}
+
+              {/* Los números, DESPUÉS de todos los círculos. Metidos al lado de
+                  su punto, el círculo del siguiente los tapaba. */}
+              {ruta.length <= 60 && enElPlano.map((p) => {
                 const n = orden.get(p.k);
+                if (!n || RADIO[p.c] < 6) return null;
                 return (
-                  <g key={p.k}>
-                    <circle
-                      className={`vis-pin${marcas[p.k] ? ' vis-pin-marcado' : ''}`}
-                      cx={X(p.u)}
-                      cy={Y(p.v)}
-                      r={RADIO[p.c]}
-                      fill={COLOR[p.c]}
-                      onClick={() => setElegido(p.k)}
-                    />
-                    {n && RADIO[p.c] >= 6 && ruta.length <= 60 ? (
-                      <text className="vis-num" x={X(p.u)} y={Y(p.v) + 3} textAnchor="middle">
-                        {n}
-                      </text>
-                    ) : null}
-                  </g>
+                  <text key={`n-${p.k}`} className="vis-num"
+                    x={X(p.u)} y={Y(p.v) + 3} textAnchor="middle">
+                    {n}
+                  </text>
                 );
               })}
 
@@ -479,8 +597,11 @@ export default function VisitasPanel() {
               <div
                 className="vis-globo"
                 style={{
-                  left: `${Math.min(86, Math.max(14, (X(sel.u) / VB_W) * 100))}%`,
-                  top: `${(Y(sel.v) / VB_H) * 100}%`,
+                  // Relativo a LA VENTANA, no al cuadro entero: con el plano
+                  // acercado, dividir por el ancho total dejaba la ficha lejos
+                  // del punto que se tocó.
+                  left: `${Math.min(86, Math.max(14, ((X(sel.u) - vista.x) / vista.w) * 100))}%`,
+                  top: `${((Y(sel.v) - vista.y) / vista.h) * 100}%`,
                   transform: 'translate(-50%, calc(-100% - 14px))',
                 }}
               >
@@ -519,14 +640,6 @@ export default function VisitasPanel() {
             ) : null}
           </div>
 
-          <div className="vis-leyenda">
-            <span><i className="vis-punto" style={{ background: COLOR.c }} />Cursos y academias</span>
-            <span><i className="vis-punto" style={{ background: COLOR.o }} />Servicios · Actividades · Turnos</span>
-            <span><i className="vis-punto" style={{ background: COLOR.p }} />Proveedores</span>
-            <span><i className="vis-punto" style={{ background: COLOR.d }} />Demanda (inmobiliarias, arquitectos)</span>
-            <span><i className="vis-punto" style={{ background: COLOR.g }} />Comercio (calcomanía)</span>
-            <span><i className="vis-punto" style={{ background: 'transparent', border: '2px solid #1E7E45' }} />El próximo</span>
-          </div>
           <p className="admin-sub" style={{ marginTop: 8 }}>
             Girado 38°, que es como corren las calles de Devoto: cada celda es una
             manzana. El número adentro del punto es el orden de caminata y el anillo
