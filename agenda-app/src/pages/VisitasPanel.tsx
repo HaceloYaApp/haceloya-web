@@ -82,6 +82,39 @@ const ESTADOS: Array<[Estado, string]> = [
 ];
 const TIT = Object.fromEntries(ESTADOS) as Record<Estado, string>;
 
+// EL BUZÓN DE LO QUE FALTA SUBIR.
+//
+// En la calle hay cuadras sin señal, y ahí es donde se marca. El SDK de
+// Firestore está con caché EN MEMORIA —`getFirestore()` a secas— así que una
+// escritura pendiente no sobrevive a recargar la pestaña: se marcaba, se veía
+// marcado, y si el teléfono mataba la pestaña antes de recuperar señal esa
+// marca no existió nunca, sin ningún aviso.
+//
+// Prender la persistencia de Firestore lo arreglaría en una línea, pero aplica
+// a TODA la app: el panel también lee denuncias, reclamos y datos de KYC, y
+// todo eso quedaría escrito en el disco del navegador y no se borra solo al
+// cerrar sesión. En una computadora compartida eso es peor que el problema.
+//
+// Así que el buzón es sólo para las marcas: un estado y una fecha por local,
+// nada sensible. Se guarda primero acá —se ve al instante— y se sube cuando se
+// puede. Lo que no subió queda y se reintenta al abrir y cada vez que vuelve
+// la conexión.
+const BUZON = 'visitas-buzon';
+
+/** Una marca sin confirmar. `estado: null` es un borrado pendiente. */
+type Pendiente = { estado: Estado | null; cuando: string };
+
+function leerBuzon(): Record<string, Pendiente> {
+  try {
+    const d = JSON.parse(localStorage.getItem(BUZON) || '{}');
+    return d && typeof d === 'object' ? d as Record<string, Pendiente> : {};
+  } catch { return {}; }
+}
+
+function guardarBuzon(b: Record<string, Pendiente>) {
+  try { localStorage.setItem(BUZON, JSON.stringify(b)); } catch { /* modo privado */ }
+}
+
 const VB_W = 620;
 const VB_H = 600;
 
@@ -125,7 +158,8 @@ const largo = (r: Punto[]) => r.reduce((m, p, i) => (i ? m + dista(r[i - 1], p) 
 
 export default function VisitasPanel() {
   const [datos, setDatos] = useState<Datos | null>(null);
-  const [marcas, setMarcas] = useState<Record<string, Marca>>({});
+  const [marcasServidor, setMarcasServidor] = useState<Record<string, Marca>>({});
+  const [buzon, setBuzon] = useState<Record<string, Pendiente>>(leerBuzon);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [sinDatos, setSinDatos] = useState(false);
@@ -143,7 +177,6 @@ export default function VisitasPanel() {
   // El discurso abierto, con el local que lo abrió: el título dice a quién se
   // lo vas a decir, que es la diferencia entre leer un texto y ensayarlo.
   const [verDiscurso, setVerDiscurso] = useState<Punto | null>(null);
-  const [guardando, setGuardando] = useState<Record<string, boolean>>({});
   // Los discursos editados en la pestaña «Discursos». Si todavía no se guardó
   // ninguno —o si no se pudieron leer— quedan los del código: en la calle, un
   // gancho vacío es peor que uno viejo.
@@ -161,6 +194,8 @@ export default function VisitasPanel() {
   // encima de un punto después de mover el mapa abriría su ficha.
   const arrastre = useRef<{ x: number; y: number; vx: number; vy: number; movido: number } | null>(null);
   const ultimoMovido = useRef(0);
+  // Para que vaciar el buzón no dependa de que los puntos ya estén cargados.
+  const puntosRef = useRef<Punto[]>([]);
 
   // La foto del recorrido: se lee una vez, no cambia hasta que se vuelva a subir.
   useEffect(() => {
@@ -222,7 +257,7 @@ export default function VisitasPanel() {
           const v = f.data() as Marca;
           if (v?.estado) m[f.id] = { estado: v.estado, cuando: v.cuando };
         });
-        setMarcas(m);
+        setMarcasServidor(m);
       },
       (e) => setError(mensajeDeError(e, 'No pude leer las visitas marcadas.')),
     );
@@ -231,7 +266,19 @@ export default function VisitasPanel() {
 
   // `?? []` crearía un array nuevo en cada render y con él se rearmaría la
   // ruta entera: memorizado, se rearma sólo cuando cambia el recorrido.
+  // LO QUE VE LA PANTALLA es el servidor con el buzón pisándolo: lo que
+  // marcaste hace un segundo manda sobre lo que el servidor todavía no sabe.
+  const marcas = useMemo(() => {
+    const m: Record<string, Marca> = { ...marcasServidor };
+    for (const [k, pend] of Object.entries(buzon)) {
+      if (pend.estado) m[k] = { estado: pend.estado, cuando: pend.cuando };
+      else delete m[k];
+    }
+    return m;
+  }, [marcasServidor, buzon]);
+
   const puntos = useMemo(() => datos?.puntos ?? [], [datos]);
+  puntosRef.current = puntos;
 
   const visitable = useCallback(
     (p: Punto) => p.c !== 'g' || verGrises,
@@ -251,28 +298,73 @@ export default function VisitasPanel() {
   );
   const proximo = ruta[0] ?? null;
 
-  const marcar = useCallback(async (p: Punto, estado: Estado) => {
-    if (guardando[p.k]) return;
-    const quita = marcas[p.k]?.estado === estado;
-    setGuardando((g) => ({ ...g, [p.k]: true }));
+  /**
+   * Sube una marca del buzón. Si sale bien la saca; si no, la deja.
+   *
+   * Sólo la saca si lo que hay en el buzón sigue siendo LO MISMO que se subió:
+   * entre que arrancó la subida y volvió, la persona pudo marcar otra cosa en
+   * ese mismo local, y borrar ciegamente perdería lo último.
+   */
+  const subir = useCallback(async (clave: string, pend: Pendiente, p?: Punto) => {
     try {
-      const ref = doc(db, 'recorridoVisitas', p.k);
-      if (quita) await deleteDoc(ref);
+      const ref = doc(db, 'recorridoVisitas', clave);
+      if (!pend.estado) await deleteDoc(ref);
       else {
         await setDoc(ref, {
-          estado,
-          cuando: new Date().toISOString(),
-          nombre: p.n.slice(0, 120),
-          dia: p.dia,
+          estado: pend.estado,
+          cuando: pend.cuando,
+          ...(p ? { nombre: p.n.slice(0, 120), dia: p.dia } : {}),
           quien: auth.currentUser?.uid ?? '',
         });
       }
-    } catch (e) {
-      setError(mensajeDeError(e, 'No pude guardar la marca.'));
-    } finally {
-      setGuardando((g) => { const n = { ...g }; delete n[p.k]; return n; });
+      setBuzon((b) => {
+        if (b[clave]?.cuando !== pend.cuando) return b;
+        const n = { ...b };
+        delete n[clave];
+        guardarBuzon(n);
+        return n;
+      });
+      return true;
+    } catch {
+      // Sin señal no es un error que mostrar: queda en el buzón y se reintenta.
+      return false;
     }
-  }, [guardando, marcas]);
+  }, []);
+
+  /**
+   * Marca, y lo hace YA.
+   *
+   * No se espera la confirmación del servidor para pintar ni para volver a
+   * habilitar el botón: sin señal esa promesa no se resuelve ni falla, se
+   * queda esperando, y los cinco botones de ese local quedaban apagados hasta
+   * que volviera la conexión.
+   */
+  const marcar = useCallback((p: Punto, estado: Estado) => {
+    const quita = marcas[p.k]?.estado === estado;
+    const pend: Pendiente = { estado: quita ? null : estado, cuando: new Date().toISOString() };
+    setBuzon((b) => {
+      const n = { ...b, [p.k]: pend };
+      guardarBuzon(n);
+      return n;
+    });
+    void subir(p.k, pend, p);
+  }, [marcas, subir]);
+
+  // VACIAR EL BUZÓN: al abrir, y cada vez que vuelve la conexión. Lo segundo
+  // es el caso de la calle —se marca en una cuadra sin señal y se sigue
+  // caminando— y sin esto habría que recargar la página para que suba.
+  const vaciarBuzon = useCallback(() => {
+    const b = leerBuzon();
+    for (const [clave, pend] of Object.entries(b)) {
+      void subir(clave, pend, puntosRef.current.find((p) => p.k === clave));
+    }
+  }, [subir]);
+
+  useEffect(() => {
+    vaciarBuzon();
+    window.addEventListener('online', vaciarBuzon);
+    return () => window.removeEventListener('online', vaciarBuzon);
+  }, [vaciarBuzon]);
 
 
   const abrirMaps = () => {
@@ -362,8 +454,7 @@ export default function VisitasPanel() {
           type="button"
           className="vis-boton"
           aria-pressed={marcas[p.k]?.estado === e}
-          disabled={!!guardando[p.k]}
-          onClick={() => void marcar(p, e)}
+          onClick={() => marcar(p, e)}
         >
           {t}
         </button>
@@ -417,6 +508,14 @@ export default function VisitasPanel() {
         <button type="button" className="vis-boton" onClick={abrirMaps}>
           Google Maps
         </button>
+        {/* QUE SE VEA LO QUE FALTA SUBIR. Sin esto, marcar sin señal se ve
+            idéntico a marcar con señal, y la única forma de enterarse de que
+            algo no llegó sería que no estuviera — o sea, nunca. */}
+        {Object.keys(buzon).length ? (
+          <span className="admin-warn">
+            {Object.keys(buzon).length} sin subir · se reintenta solo
+          </span>
+        ) : null}
       </div>
 
       {error ? <p className="admin-error">{error}</p> : null}
