@@ -400,6 +400,30 @@ export default function VisitasPanel() {
 
   const resetVista = useCallback(() => setVista({ x: 0, y: 0, w: VB_W, h: VB_H }), []);
 
+  // LA RUEDA VA A MANO Y NO CON `onWheel` DE REACT.
+  //
+  // React registra `wheel` como PASIVO, y en un listener pasivo
+  // `preventDefault()` no hace nada. Resultado: la rueda hacía zoom Y además
+  // scrolleaba la página. Para arriba no se notaba —la página ya estaba arriba
+  // de todo— pero para abajo el plano se alejaba mientras la página se iba.
+  //
+  // Registrado a mano con `{ passive: false }` sí se puede frenar.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return undefined;
+    const rueda = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = svg.getBoundingClientRect();
+      acercar(e.deltaY > 0 ? 1.18 : 1 / 1.18,
+        (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+    };
+    svg.addEventListener('wheel', rueda, { passive: false });
+    return () => svg.removeEventListener('wheel', rueda);
+    // `datos` está acá porque el <svg> no existe hasta que el recorrido
+    // cargó: sin eso el efecto corría una vez contra un ref vacío y la rueda
+    // quedaba sin dueño para siempre.
+  }, [acercar, datos]);
+
   // PANTALLA COMPLETA DE VERDAD, no un div grande: en el teléfono es la
   // diferencia entre ver el plano y verlo con la barra del navegador encima.
   const pantallaCompleta = useCallback(() => {
@@ -554,11 +578,6 @@ export default function VisitasPanel() {
               aria-label="Plano del recorrido"
               style={{ touchAction: 'none', cursor: arrastre.current ? 'grabbing' : 'grab' }}
               onClick={() => { if (ultimoMovido.current < 6) setElegido(null); }}
-              onWheel={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                acercar(e.deltaY > 0 ? 1.18 : 1 / 1.18,
-                  (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-              }}
               onPointerDown={(e) => {
                 // SIN CAPTURAR TODAVÍA. Capturar acá le roba el click al punto:
                 // con el puntero capturado por el <svg>, el `pointerup` ya no
