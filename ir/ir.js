@@ -67,7 +67,11 @@
 
   function avisar(canal){
     if (!canal) return;
-    var u = AVISAR + '?ref=' + encodeURIComponent(canal) + '&so=' + sistema();
+    // `de=ir` es la contracara de `de=portada`: separa el escaneo de un QR de
+    // la visita a haceloya.com, que hasta el 07/12 se sumaban en el mismo
+    // total y sólo se distinguían por cómo estaba escrito el ref.
+    var u = AVISAR + '?ref=' + encodeURIComponent(canal)
+          + '&so=' + sistema() + '&de=ir';
     try {
       if (navigator.sendBeacon) { navigator.sendBeacon(u); return; }
       fetch(u, { method: 'POST', mode: 'no-cors', keepalive: true });

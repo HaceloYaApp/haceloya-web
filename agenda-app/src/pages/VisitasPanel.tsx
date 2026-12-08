@@ -36,7 +36,11 @@ type Punto = {
   k: string; n: string; r: string; d: string; t: string;
   c: Capa; dia: number; m: string; la: number; lo: number; u: number; v: number;
 };
-type Calle = { eje: 'v' | 'h'; pos: number; nombre: string; n: number };
+// `u` y `v` son los DOS EJES del plano girado 38°, no "horizontal" y
+// "vertical": `u` corre a lo largo de las calles que van en un sentido y `v`
+// en el otro. Escrito como 'h' acá, la comparación de abajo nunca daba cierto
+// y los nueve nombres de arriba salían sin rotar, encimados unos sobre otros.
+type Calle = { eje: 'v' | 'u'; pos: number; nombre: string; n: number };
 type Datos = { cuadra: number; lado: number; puntos: Punto[]; calles: Calle[] };
 type Estado = 'visitado' | 'interesado' | 'noatendieron' | 'cerrado' | 'noexiste';
 type Marca = { estado: Estado; cuando: string };
@@ -125,7 +129,12 @@ export default function VisitasPanel() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [sinDatos, setSinDatos] = useState(false);
-  const [dia, setDia] = useState(1);
+  // EL TRAMO NO SE MUEVE SOLO. Arranca en 0 —ninguno— hasta que se sepa cuál
+  // era: el cuadro de un día son hasta 21 puertas y no se camina en una
+  // tarde, así que lo normal es seguir mañana donde se dejó. Si abriera
+  // siempre en el primero, habría que buscar a mano dónde se había quedado,
+  // y peor: se marcaría sobre el tramo equivocado sin notarlo.
+  const [dia, setDia] = useState(0);
   const [verTodo, setVerTodo] = useState(false);
   // El comercio gris arranca APAGADO: son 644 locales donde no hay nada que
   // ofrecer, sólo dejar una calcomanía, y tapaban el plano entero.
@@ -148,7 +157,15 @@ export default function VisitasPanel() {
         const d = JSON.parse(crudo) as Datos;
         setDatos(d);
         const dias = [...new Set(d.puntos.map((p) => p.dia))].sort((a, b) => a - b);
-        if (dias.length) setDia(dias[0]);
+        let guardado = 0;
+        try {
+          const e = await getDoc(doc(db, 'recorridoEstado/actual'));
+          guardado = Number(e.data()?.dia) || 0;
+        } catch { /* sin permiso o sin señal: se abre en el primero */ }
+        if (!guardado) guardado = Number(localStorage.getItem('recorrido-dia')) || 0;
+        if (!vivo) return;
+        if (dias.includes(guardado)) setDia(guardado);
+        else if (dias.length) setDia(dias[0]);
       } catch (e) {
         if (vivo) setError(mensajeDeError(e, 'No pude leer el recorrido.'));
       } finally {
@@ -225,12 +242,21 @@ export default function VisitasPanel() {
     }
   }, [guardando, marcas]);
 
+  // Cambiar de tramo es SIEMPRE a mano, y queda guardado para los dos lados:
+  // lo que se elige caminando con el teléfono es lo que abre la computadora.
   const cambiarDia = (d: number) => {
     if (!dias.length) return;
-    setDia(Math.min(Math.max(d, dias[0]), dias[dias.length - 1]));
+    const n = Math.min(Math.max(d, dias[0]), dias[dias.length - 1]);
+    setDia(n);
     setSolapa('pendientes');
     setVerCola(false);
     setElegido(null);
+    try { localStorage.setItem('recorrido-dia', String(n)); } catch { /* modo privado */ }
+    void setDoc(doc(db, 'recorridoEstado/actual'), {
+      dia: n,
+      cuando: new Date().toISOString(),
+      quien: auth.currentUser?.uid ?? '',
+    }).catch(() => { /* sin señal: queda el del teléfono */ });
   };
 
   const abrirMaps = () => {
@@ -355,6 +381,9 @@ export default function VisitasPanel() {
         <button type="button" className="vis-boton" onClick={abrirMaps}>
           Google Maps
         </button>
+        <span className="admin-sub">
+          El día {dia} se queda hasta que lo cambies vos.
+        </span>
       </div>
 
       {error ? <p className="admin-error">{error}</p> : null}
@@ -379,7 +408,7 @@ export default function VisitasPanel() {
                         className="vis-nombre-calle"
                         x={tx}
                         y={ty}
-                        transform={c.eje === 'h' ? `rotate(-90 ${tx} ${ty})` : undefined}
+                        transform={c.eje === 'v' ? undefined : `rotate(-90 ${tx} ${ty})`}
                       >
                         {c.nombre}
                       </text>

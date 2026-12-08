@@ -67,6 +67,14 @@ type Datos = {
   // Cuántos escaneos hay en la ventana, aunque hayan viajado menos: es lo que
   // deja decir "mostrando 50 de 1.312" en vez de mentir con el largo de la lista.
   eventosEnLaVentana?: number;
+  // LAS VISITAS A haceloya.com, aparte de los escaneos de QR. Opcionales
+  // porque la app publicada y el backend viejo no las mandan: mientras no se
+  // despliegue, la tarjeta no se dibuja en vez de mostrar un cero que se
+  // leería como "no entró nadie".
+  pagina?: number;
+  paginaHistorico?: number;
+  paginaPorDia?: Array<{ dia: string; total: number }>;
+  paginaDesde?: string;
 };
 
 const HORAS = Array.from({ length: 24 }, (_, i) => i);
@@ -452,6 +460,50 @@ export default function MarketingPanel() {
               seguido. */}
           {datos && solapa === 'escaneos' && (
             <>
+              {/* LAS VISITAS A LA PÁGINA VAN PRIMERAS (07/12/2026, pedido
+                  suyo). Son la boca del embudo: toda la gente que llega, haya
+                  escaneado algo o no. Los escaneos de abajo son un pedazo de
+                  esto, no otra cosa, y leerlos sin el total de arriba hace
+                  creer que la campaña trae menos gente de la que trae.
+
+                  Respeta el mismo día y la misma franja que el resto de la
+                  pantalla: si filtrara distinto, dos números pegados
+                  contestarían preguntas distintas. */}
+              {datos.pagina !== undefined && (
+                <div className="admin-card">
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28 }}>
+                    <div>
+                      <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>
+                        {datos.pagina}
+                      </div>
+                      <div className="admin-sub">
+                        {ventana ? 'visitas a la página en el período' : 'visitas a la página'}
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>
+                        {datos.paginaHistorico ?? 0}
+                      </div>
+                      <div className="admin-sub">desde siempre</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>
+                        {datos.pagina ? porcentaje(datos.total, datos.pagina) : '—'}
+                      </div>
+                      <div className="admin-sub">
+                        {datos.pagina ? 'de los que entraron, escanearon o tocaron descargar' : 'todavía nadie entró'}
+                      </div>
+                    </div>
+                  </div>
+                  {datos.paginaDesde && (
+                    <p className="admin-sub" style={{ marginTop: 10 }}>
+                      Se mide desde el {datos.paginaDesde}. Antes la página sólo avisaba
+                      cuando el link traía etiqueta, así que un cero anterior a esa fecha
+                      quiere decir «no se medía», no «no entró nadie».
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="admin-card">
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28 }}>
                   <div>

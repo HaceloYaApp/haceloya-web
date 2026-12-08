@@ -89,7 +89,21 @@
 
   function medirOrigen() {
     var ref = refDeLaUrl();
-    if (!ref) return;   // visita directa: los badges quedan como estaban
+
+    // LA VISITA DIRECTA TAMBIÉN SE CUENTA (07/12/2026, pedido suyo: "cuántas
+    // visitas va teniendo la página").
+    //
+    // Hasta hoy esto arrancaba con `if (!ref) return`, así que el que escribía
+    // haceloya.com, llegaba de Google o abría el link de la bio de Instagram
+    // NO SE CONTABA EN NINGÚN LADO. La página podía tener doscientas visitas
+    // por día y el panel mostrar cero, sin que nada avisara.
+    //
+    // Va como `web-directo` y no sin ref: el backend manda al cajón "otros"
+    // todo lo que no reconoce, y ahí ya cae cualquier `?ref=` mal escrito. Un
+    // canal propio es lo que permite distinguir "entró por su cuenta" de "vino
+    // con una etiqueta rota".
+    var directo = !ref;
+    if (directo) ref = 'web-directo';
 
     // 1. Se cuenta la llegada a la portada.
     //
@@ -98,7 +112,11 @@
     // crítico, pero el que entra y toca descargar enseguida es justo el caso
     // en que fetch se cancelaría.
     try {
-      var u = AVISAR + '?ref=' + encodeURIComponent(ref) + '&so=' + sistema();
+      // `de=portada` separa esto de los escaneos que caen en `/ir/`: los dos
+      // llaman al mismo endpoint y hasta hoy quedaban mezclados en el mismo
+      // total.
+      var u = AVISAR + '?ref=' + encodeURIComponent(ref)
+            + '&so=' + sistema() + '&de=portada';
       if (navigator.sendBeacon) { navigator.sendBeacon(u); }
       else { fetch(u, { method: 'POST', mode: 'no-cors', keepalive: true }); }
     } catch (e) { /* que falle la estadística no puede romper la página */ }
@@ -112,6 +130,11 @@
     // El ref igual viaja a Apple (`ct=`) y a Play (`referrer=`), que es lo que
     // después dice cuántas INSTALACIONES trajo cada canal. Eso no se duplica:
     // lo cuenta la tienda, no nosotros.
+    // Si entró por su cuenta, los badges quedan como estaban en el HTML
+    // (`?ref=web-lanzamiento`): ésa es la pregunta siguiente —cuántos de los
+    // que entran tocan descargar— y mezclarla con "entró directo" perdería las
+    // dos.
+    if (directo) return;
     document.querySelectorAll('.store-badge-link').forEach(function (a) {
       a.href = '/ir/?ref=' + encodeURIComponent(ref) + '&contado=1';
     });
