@@ -192,7 +192,9 @@ export default function VisitasPanel() {
   // El arrastre: desde dónde se empezó y cuánto se movió. Lo segundo es lo que
   // distingue "arrastré el plano" de "toqué un local": sin eso, soltar el dedo
   // encima de un punto después de mover el mapa abriría su ficha.
-  const arrastre = useRef<{ x: number; y: number; vx: number; vy: number; movido: number } | null>(null);
+  const arrastre = useRef<
+    { x: number; y: number; vx: number; vy: number; movido: number; capturado: boolean }
+    | null>(null);
   const ultimoMovido = useRef(0);
   // Para que vaciar el buzón no dependa de que los puntos ya estén cargados.
   const puntosRef = useRef<Punto[]>([]);
@@ -551,14 +553,26 @@ export default function VisitasPanel() {
               role="img"
               aria-label="Plano del recorrido"
               style={{ touchAction: 'none', cursor: arrastre.current ? 'grabbing' : 'grab' }}
+              onClick={() => { if (ultimoMovido.current < 6) setElegido(null); }}
               onWheel={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
                 acercar(e.deltaY > 0 ? 1.18 : 1 / 1.18,
                   (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
               }}
               onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                arrastre.current = { x: e.clientX, y: e.clientY, vx: vista.x, vy: vista.y, movido: 0 };
+                // SIN CAPTURAR TODAVÍA. Capturar acá le roba el click al punto:
+                // con el puntero capturado por el <svg>, el `pointerup` ya no
+                // ocurre sobre el círculo, y el navegador dispara el click en
+                // el ancestro común —el <svg>— en vez de en el punto. Resultado:
+                // tocabas un local y no se abría su ficha.
+                //
+                // Se captura recién cuando el dedo se movió de verdad (abajo),
+                // que es cuando hace falta: para que el arrastre siga andando
+                // si el puntero se va del plano.
+                arrastre.current = {
+                  x: e.clientX, y: e.clientY, vx: vista.x, vy: vista.y,
+                  movido: 0, capturado: false,
+                };
               }}
               onPointerMove={(e) => {
                 const a = arrastre.current;
@@ -567,14 +581,22 @@ export default function VisitasPanel() {
                 const dx = e.clientX - a.x;
                 const dy = e.clientY - a.y;
                 a.movido = Math.max(a.movido, Math.abs(dx) + Math.abs(dy));
+                if (!a.capturado && a.movido > 6) {
+                  a.capturado = true;
+                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ya no está */ }
+                }
                 setVista((v) => ({
                   ...v,
                   x: a.vx - (dx / r.width) * v.w,
                   y: a.vy - (dy / r.height) * v.h,
                 }));
               }}
-              onPointerUp={() => {
-                ultimoMovido.current = arrastre.current?.movido ?? 0;
+              onPointerUp={(e) => {
+                const a = arrastre.current;
+                ultimoMovido.current = a?.movido ?? 0;
+                if (a?.capturado) {
+                  try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* ya se soltó */ }
+                }
                 arrastre.current = null;
               }}
               onPointerCancel={() => { arrastre.current = null; }}
@@ -629,7 +651,12 @@ export default function VisitasPanel() {
                   cy={Y(p.v)}
                   r={RADIO[p.c]}
                   fill={COLOR[p.c]}
-                  onClick={() => { if (ultimoMovido.current < 6) setElegido(p.k); }}
+                  onClick={(e) => {
+                    // Sin esto el click sube al <svg>, que cierra la ficha:
+                    // abrirla y cerrarla en el mismo toque.
+                    e.stopPropagation();
+                    if (ultimoMovido.current < 6) setElegido(p.k);
+                  }}
                 />
               ))}
 
