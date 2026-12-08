@@ -12,7 +12,9 @@ import './VisitasPanel.css';
 // EL RECORRIDO A PIE, PUERTA POR PUERTA (07/12/2026).
 //
 // Las primeras 100 manzanas de la campaña: el cuadro de 10 × 10 centrado en
-// Simbrón y Marcos Paz, repartido en 50 días de caminata. Esta pantalla dice
+// Simbrón y Marcos Paz, repartido en tramos de ocho conversaciones cada uno: el tramo se
+// cierra cuando junta las que se pidieron, camine dos cuadras o doce, porque
+// una salida no termina un tramo y así todas valen lo mismo. Esta pantalla dice
 // a dónde ir hoy, en qué orden, y deja anotar qué pasó en cada puerta.
 //
 // EL MAPA ES UN PLANO DIBUJADO, NO MOSAICOS. Los de OpenStreetMap devuelven
@@ -415,7 +417,7 @@ export default function VisitasPanel() {
             {p.d ? ` · ${p.d}` : ''}{p.m ? ` · manzana ${p.m}` : ''}
           </div>
           <div className="vis-meta">
-            día {p.dia}
+            tramo {p.dia}
             {p.t ? <> · <a href={`tel:${p.t}`}>{p.t}</a></> : null}
             {' · '}
             <a
@@ -436,7 +438,7 @@ export default function VisitasPanel() {
     <>
       <div className="vis-barra">
         <label className="admin-sub">
-          Día{' '}
+          Tramo{' '}
           <select value={dia} onChange={(e) => cambiarDia(Number(e.target.value))}>
             {dias.map((d) => (
               <option key={d} value={d}>
@@ -467,7 +469,7 @@ export default function VisitasPanel() {
           Google Maps
         </button>
         <span className="admin-sub">
-          El día {dia} se queda hasta que lo cambies vos.
+          El tramo {dia} se queda hasta que lo cambies vos.
         </span>
       </div>
 
@@ -475,7 +477,7 @@ export default function VisitasPanel() {
 
       <div className="vis-cuerpo">
         <section className="admin-card">
-          <h2>{verTodo ? 'El cuadro entero' : `El plano del día ${dia}`}</h2>
+          <h2>{verTodo ? 'El cuadro entero' : `El plano del tramo ${dia}`}</h2>
           {/* LAS REFERENCIAS, ARRIBA DEL PLANO Y COMO TEXTO CORRIDO. En una
               fila de seis columnas cada una quedaba angosta y partida en dos
               renglones; así fluyen una al lado de la otra y bajan solas
@@ -656,7 +658,7 @@ export default function VisitasPanel() {
                 </p>
                 {sel.t ? <div><a href={`tel:${sel.t}`}>{sel.t}</a></div> : null}
                 <div className="vis-meta">
-                  día {sel.dia}
+                  tramo {sel.dia}
                   {marcas[sel.k] ? <> · <b>{TIT[marcas[sel.k].estado]}</b></> : null}
                 </div>
                 {botonesDeEstado(sel)}
