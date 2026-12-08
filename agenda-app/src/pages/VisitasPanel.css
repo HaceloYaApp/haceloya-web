@@ -254,3 +254,17 @@
   border-color: var(--ink, #14140F);
   font-weight: 800;
 }
+
+/* Un check con su explicación al lado: el texto chico dice qué cobra hoy esa
+   sección, que es lo que hace falta para decidir si corresponde exentarla. */
+.vis-check {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--borde, #eee);
+  cursor: pointer;
+}
+.vis-check:last-of-type { border-bottom: none; }
+.vis-check input { margin-top: 3px; flex: none; }
+.vis-check strong { font-size: 13.5px; }

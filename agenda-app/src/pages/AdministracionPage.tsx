@@ -8,6 +8,7 @@ import AdminPage from './AdminPage';
 import MarketingPanel from './MarketingPanel';
 import SaldoPanel from './SaldoPanel';
 import CuponesPanel from './CuponesPanel';
+import ExencionesPanel from './ExencionesPanel';
 import type { PermisosDeAdmin } from '../utils/permisosDeAdmin';
 import './LedgerPage.css';
 import './AdminPage.css';
@@ -27,7 +28,8 @@ import './AdminPage.css';
 // donde hay alguien esperando una respuesta; el resumen y los administradores
 // se consultan, no urgen.
 
-type Pestana = 'novedades' | 'moderacion' | 'resumen' | 'saldo' | 'marketing' | 'administradores';
+type Pestana = 'novedades' | 'moderacion' | 'resumen' | 'saldo' | 'marketing'
+  | 'exenciones' | 'administradores';
 
 // CADA PESTAÑA CUELGA DE SU PERMISO (09/09/2026).
 //
@@ -80,6 +82,18 @@ const PESTANAS: Array<{ key: Pestana; label: string; bajada: string; puede: (p: 
     // Va suelto: quien mira qué afiche rinde no necesita ver ni una operación
     // ni un peso. `p.marketing` ya incluye a quien tiene resumen.
     puede: (p) => p.marketing,
+  },
+  // CUENTAS SIN COMISIÓN Y VERIFICACIÓN A MANO (07/12/2026, pedido suyo).
+  //
+  // Pide `admin` completo y no `saldo`: decidir quién no paga comisión mueve
+  // plata, pero verificar a mano es saltearse la prueba de identidad, y eso no
+  // se reparte con el permiso de la facturación. El backend exige lo mismo
+  // (exigirAdminCompleto).
+  {
+    key: 'exenciones',
+    label: 'Sin comisión',
+    bajada: 'Mails que no pagan comisión, y verificar una cuenta a mano.',
+    puede: (p) => p.admin,
   },
   {
     key: 'administradores',
@@ -161,6 +175,7 @@ export default function AdministracionPage(
       {pestana === 'saldo' && <SaldoPanel />}
       {pestana === 'saldo' && <CuponesPanel />}
       {pestana === 'marketing' && <MarketingPanel />}
+      {pestana === 'exenciones' && <ExencionesPanel />}
       {pestana === 'administradores' && <AdminPage />}
     </div>
   );
