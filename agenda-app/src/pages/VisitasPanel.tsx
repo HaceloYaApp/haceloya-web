@@ -49,6 +49,18 @@ const CAPA: Record<Capa, string> = {
   c: 'curso', o: 'servicio', p: 'proveedor', d: 'demanda', g: 'comercio',
 };
 
+// QUÉ DECIR EN ESTA PUERTA. Las cinco versiones del discurso viven en
+// recorrido/SPEECH.md, pero la letra y el gancho van acá: parado en la vereda
+// no se abre un documento, se mira el teléfono y se entra. Es la misma capa
+// con la que está pintado el punto, así que no hay nada que elegir.
+const SPEECH: Record<Capa, { letra: string; gancho: string }> = {
+  p: { letra: 'A', gancho: 'Mientras más plomeros trabajen a cinco cuadras tuyas, más vendés vos. Te dejo calcomanías para el mostrador.' },
+  c: { letra: 'B', gancho: 'Les publico el curso gratis y los egresados se registran para que les lleguen pedidos de la zona.' },
+  o: { letra: 'C', gancho: 'Publicás lo que sabés hacer y te llegan pedidos de tu zona. Publicar no cuesta nada; la comisión es sólo cuando el trabajo se concreta.' },
+  d: { letra: 'D', gancho: 'Pedís el presupuesto y te llegan varios, de gente de la zona y con estrellas. A vos no te cuesta nada: paga el que cobra el trabajo.' },
+  g: { letra: 'E', gancho: '¿Te molesta si te dejo una calcomanía chiquita? Por si algún cliente pregunta.' },
+};
+
 // Cuántas paradas se muestran de una. La lista completa de un día llega a 21 y
 // no se camina leyendo veintiuna: se camina la que sigue. Es una COLA, no un
 // recorte: al marcar una sale y entra la siguiente, porque la ruta se rearma
@@ -288,7 +300,8 @@ export default function VisitasPanel() {
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="vis-nom">{esProximo ? '▶ ' : ''}{p.n}</div>
           <div className="vis-meta">
-            {p.r}{p.d ? ` · ${p.d}` : ''}{p.m ? ` · manzana ${p.m}` : ''}
+            <b>Speech {SPEECH[p.c].letra}</b> · {p.r}
+            {p.d ? ` · ${p.d}` : ''}{p.m ? ` · manzana ${p.m}` : ''}
           </div>
           <div className="vis-meta">
             día {p.dia}
@@ -455,6 +468,9 @@ export default function VisitasPanel() {
                   {sel.r} · {CAPA[sel.c]}{sel.m ? ` · manzana ${sel.m}` : ''}
                 </div>
                 {sel.d ? <div className="vis-meta">{sel.d}</div> : null}
+                <p className="vis-gancho">
+                  <b>Speech {SPEECH[sel.c].letra}</b> — «{SPEECH[sel.c].gancho}»
+                </p>
                 {sel.t ? <div><a href={`tel:${sel.t}`}>{sel.t}</a></div> : null}
                 <div className="vis-meta">
                   día {sel.dia}

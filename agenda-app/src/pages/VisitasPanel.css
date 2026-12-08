@@ -117,3 +117,13 @@
   display: inline-block; width: 10px; height: 10px;
   border-radius: 50%; margin-right: 4px; vertical-align: -1px;
 }
+
+.vis-gancho {
+  margin: 7px 0 0;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  background: rgba(255, 200, 0, 0.16);
+  border-left: 3px solid var(--yellow-deep, #E0AC00);
+  border-radius: 6px;
+}
