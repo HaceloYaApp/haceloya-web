@@ -12,6 +12,7 @@ import TextosCampana from './TextosCampana';
 import Difusion from './Difusion';
 import MapaBloques from './MapaBloques';
 import VisitasPanel from './VisitasPanel';
+import DiscursosPanel from './DiscursosPanel';
 import './LedgerPage.css';
 
 // DE DÓNDE VIENE LA GENTE.
@@ -167,6 +168,11 @@ const SOLAPAS = [
   // otra escala: aquél dice en qué pedazo de ciudad se mandó, ésta dice a qué
   // puerta hay que tocar hoy y qué pasó en cada una.
   { key: 'visitas' as const, label: 'Visitas' },
+  // QUÉ DECIR EN LA PUERTA. Va pegada a Visitas porque se usan juntas: una
+  // dice a qué puerta tocar, la otra qué decir cuando se abre. Y antes de
+  // «Textos», que son los mensajes que se mandan por pantalla, no los que se
+  // dicen en la cara.
+  { key: 'discursos' as const, label: 'Discursos' },
   // Los textos de la campaña directa. Va último porque no se consulta todos
   // los días: se lee cuando hay que copiar un mensaje, no para decidir nada.
   { key: 'textos' as const, label: 'Textos' },
@@ -872,6 +878,7 @@ export default function MarketingPanel() {
       {solapa === 'difusion' && <Difusion />}
       {solapa === 'bloques' && <MapaBloques />}
       {solapa === 'visitas' && <VisitasPanel />}
+      {solapa === 'discursos' && <DiscursosPanel />}
       {solapa === 'textos' && <TextosCampana />}
     </>
   );

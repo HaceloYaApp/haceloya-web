@@ -4,6 +4,9 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
+import {
+  SPEECH_POR_OMISION, leerSpeech, type Capa, type Speech,
+} from '../utils/speechDelRecorrido';
 import './VisitasPanel.css';
 
 // EL RECORRIDO A PIE, PUERTA POR PUERTA (07/12/2026).
@@ -30,7 +33,6 @@ import './VisitasPanel.css';
 //
 // Es la misma pantalla que la pestaña Visitas del celular.
 
-type Capa = 'c' | 'o' | 'p' | 'd' | 'g';
 
 type Punto = {
   k: string; n: string; r: string; d: string; t: string;
@@ -60,17 +62,6 @@ const CAPA: Record<Capa, string> = {
   c: 'curso', o: 'servicio', p: 'proveedor', d: 'demanda', g: 'comercio',
 };
 
-// QUÉ DECIR EN ESTA PUERTA. Las cinco versiones del discurso viven en
-// recorrido/SPEECH.md, pero la letra y el gancho van acá: parado en la vereda
-// no se abre un documento, se mira el teléfono y se entra. Es la misma capa
-// con la que está pintado el punto, así que no hay nada que elegir.
-const SPEECH: Record<Capa, { letra: string; gancho: string }> = {
-  p: { letra: 'A', gancho: 'Mientras más plomeros trabajen a cinco cuadras tuyas, más vendés vos. Te dejo calcomanías para el mostrador.' },
-  c: { letra: 'B', gancho: 'Les publico el curso gratis y los egresados se registran para que les lleguen pedidos de la zona.' },
-  o: { letra: 'C', gancho: 'Publicás lo que sabés hacer y te llegan pedidos de tu zona. Publicar no cuesta nada; la comisión es sólo cuando el trabajo se concreta.' },
-  d: { letra: 'D', gancho: 'Pedís el presupuesto y te llegan varios, de gente de la zona y con estrellas. A vos no te cuesta nada: paga el que cobra el trabajo.' },
-  g: { letra: 'E', gancho: '¿Te molesta si te dejo una calcomanía chiquita? Por si algún cliente pregunta.' },
-};
 
 // Cuántas paradas se muestran de una. La lista completa de un día llega a 21 y
 // no se camina leyendo veintiuna: se camina la que sigue. Es una COLA, no un
@@ -150,6 +141,10 @@ export default function VisitasPanel() {
   const [solapa, setSolapa] = useState<'pendientes' | Estado>('pendientes');
   const [elegido, setElegido] = useState<string | null>(null);
   const [guardando, setGuardando] = useState<Record<string, boolean>>({});
+  // Los discursos editados en la pestaña «Discursos». Si todavía no se guardó
+  // ninguno —o si no se pudieron leer— quedan los del código: en la calle, un
+  // gancho vacío es peor que uno viejo.
+  const [speech, setSpeech] = useState<Speech>(SPEECH_POR_OMISION);
   // LA VENTANA DEL PLANO. Es el viewBox del SVG, no una transformación CSS:
   // así el zoom no pixela nada —las calles y los puntos se vuelven a dibujar
   // al tamaño nuevo— y los nombres de calle siguen legibles a cualquier
@@ -192,6 +187,14 @@ export default function VisitasPanel() {
         if (vivo) setCargando(false);
       }
     })();
+    return () => { vivo = false; };
+  }, []);
+
+  useEffect(() => {
+    let vivo = true;
+    getDoc(doc(db, 'recorridoSpeech/actual'))
+      .then((d) => { if (vivo) setSpeech(leerSpeech(d.data()?.json)); })
+      .catch(() => { /* se queda con los del código */ });
     return () => { vivo = false; };
   }, []);
 
@@ -386,7 +389,7 @@ export default function VisitasPanel() {
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="vis-nom">{esProximo ? '▶ ' : ''}{p.n}</div>
           <div className="vis-meta">
-            <b>Speech {SPEECH[p.c].letra}</b> · {p.r}
+            <b>Speech {speech.porCapa[p.c].letra}</b> · {p.r}
             {p.d ? ` · ${p.d}` : ''}{p.m ? ` · manzana ${p.m}` : ''}
           </div>
           <div className="vis-meta">
@@ -619,7 +622,7 @@ export default function VisitasPanel() {
                 </div>
                 {sel.d ? <div className="vis-meta">{sel.d}</div> : null}
                 <p className="vis-gancho">
-                  <b>Speech {SPEECH[sel.c].letra}</b> — «{SPEECH[sel.c].gancho}»
+                  <b>Speech {speech.porCapa[sel.c].letra}</b> — «{speech.porCapa[sel.c].gancho}»
                 </p>
                 {sel.t ? <div><a href={`tel:${sel.t}`}>{sel.t}</a></div> : null}
                 <div className="vis-meta">

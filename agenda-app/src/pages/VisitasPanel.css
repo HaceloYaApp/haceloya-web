@@ -171,3 +171,25 @@
   border-left: 3px solid var(--yellow-deep, #E0AC00);
   border-radius: 6px;
 }
+
+.vis-texto {
+  width: 100%;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink, #14140F);
+  background: var(--bg, #fff);
+  border: 1px solid var(--borde, #d8d8d8);
+  border-radius: 8px;
+  padding: 9px 11px;
+  resize: vertical;
+}
+.vis-texto:focus { outline: 2px solid var(--yellow-deep, #E0AC00); outline-offset: 1px; }
+
+.vis-guardar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
