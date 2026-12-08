@@ -129,13 +129,11 @@ export default function VisitasPanel() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [sinDatos, setSinDatos] = useState(false);
-  // EL TRAMO NO SE MUEVE SOLO. Arranca en 0 —ninguno— hasta que se sepa cuál
-  // era: el cuadro de un día son hasta 21 puertas y no se camina en una
-  // tarde, así que lo normal es seguir mañana donde se dejó. Si abriera
-  // siempre en el primero, habría que buscar a mano dónde se había quedado,
-  // y peor: se marcaría sobre el tramo equivocado sin notarlo.
-  const [dia, setDia] = useState(0);
-  const [verTodo, setVerTodo] = useState(false);
+  // `verTodo` se fue el 07/12: EL CUADRANTE ENTERO ES LA UNIDAD. Yo lo tenía
+  // al revés —partía las 100 manzanas en tramos y había que elegir uno— cuando
+  // el cuadrante de 10 × 10 ES el trabajo. Una salida no lo termina: son 306
+  // conversaciones. Por eso lo que se muestra es una COLA de diez, que se
+  // rellena sola a medida que se marca.
   // El comercio gris arranca APAGADO: son 644 locales donde no hay nada que
   // ofrecer, sólo dejar una calcomanía, y tapaban el plano entero.
   const [verGrises, setVerGrises] = useState(false);
@@ -176,16 +174,6 @@ export default function VisitasPanel() {
         if (typeof crudo !== 'string') { setSinDatos(true); return; }
         const d = JSON.parse(crudo) as Datos;
         setDatos(d);
-        const dias = [...new Set(d.puntos.map((p) => p.dia))].sort((a, b) => a - b);
-        let guardado = 0;
-        try {
-          const e = await getDoc(doc(db, 'recorridoEstado/actual'));
-          guardado = Number(e.data()?.dia) || 0;
-        } catch { /* sin permiso o sin señal: se abre en el primero */ }
-        if (!guardado) guardado = Number(localStorage.getItem('recorrido-dia')) || 0;
-        if (!vivo) return;
-        if (dias.includes(guardado)) setDia(guardado);
-        else if (dias.length) setDia(dias[0]);
       } catch (e) {
         if (vivo) setError(mensajeDeError(e, 'No pude leer el recorrido.'));
       } finally {
@@ -244,10 +232,6 @@ export default function VisitasPanel() {
   // `?? []` crearía un array nuevo en cada render y con él se rearmaría la
   // ruta entera: memorizado, se rearma sólo cuando cambia el recorrido.
   const puntos = useMemo(() => datos?.puntos ?? [], [datos]);
-  const dias = useMemo(
-    () => [...new Set(puntos.map((p) => p.dia))].sort((a, b) => a - b),
-    [puntos],
-  );
 
   const visitable = useCallback(
     (p: Punto) => p.c !== 'g' || verGrises,
@@ -255,8 +239,8 @@ export default function VisitasPanel() {
   );
 
   const base = useMemo(
-    () => (verTodo ? puntos : puntos.filter((p) => p.dia === dia)).filter(visitable),
-    [puntos, verTodo, dia, visitable],
+    () => puntos.filter(visitable),
+    [puntos, visitable],
   );
 
   // La ruta se arma SÓLO con lo que falta: un local ya marcado no se vuelve a
@@ -290,22 +274,6 @@ export default function VisitasPanel() {
     }
   }, [guardando, marcas]);
 
-  // Cambiar de tramo es SIEMPRE a mano, y queda guardado para los dos lados:
-  // lo que se elige caminando con el teléfono es lo que abre la computadora.
-  const cambiarDia = (d: number) => {
-    if (!dias.length) return;
-    const n = Math.min(Math.max(d, dias[0]), dias[dias.length - 1]);
-    setDia(n);
-    setSolapa('pendientes');
-    setVerCola(false);
-    setElegido(null);
-    try { localStorage.setItem('recorrido-dia', String(n)); } catch { /* modo privado */ }
-    void setDoc(doc(db, 'recorridoEstado/actual'), {
-      dia: n,
-      cuando: new Date().toISOString(),
-      quien: auth.currentUser?.uid ?? '',
-    }).catch(() => { /* sin señal: queda el del teléfono */ });
-  };
 
   const abrirMaps = () => {
     const ps = ruta.slice(0, VENTANA);
@@ -367,11 +335,10 @@ export default function VisitasPanel() {
   const X = (u: number) => izq + (u + mitad) * k;
   const Y = (v: number) => VB_H - aba - (v + mitad) * k;
 
-  const orden = new Map(ruta.map((p, i) => [p.k, i + 1]));
+  const enLaCola = ruta.slice(0, VENTANA);
   const enElPlano = puntos
-    .filter((p) => visitable(p) && (verTodo || p.dia === dia))
+    .filter(visitable)
     .sort((a, b) => ORDEN[b.c] - ORDEN[a.c]);
-  const otrosDias = verTodo ? [] : puntos.filter((p) => visitable(p) && p.dia !== dia);
   const sel = elegido ? puntos.find((p) => p.k === elegido) ?? null : null;
 
   const conEstado = (e: Estado) => puntos.filter((p) => marcas[p.k]?.estado === e);
@@ -417,9 +384,7 @@ export default function VisitasPanel() {
             {p.d ? ` · ${p.d}` : ''}{p.m ? ` · manzana ${p.m}` : ''}
           </div>
           <div className="vis-meta">
-            tramo {p.dia}
-            {p.t ? <> · <a href={`tel:${p.t}`}>{p.t}</a></> : null}
-            {' · '}
+            {p.t ? <><a href={`tel:${p.t}`}>{p.t}</a>{' · '}</> : null}
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${p.la},${p.lo}`}
               target="_blank"
@@ -437,26 +402,10 @@ export default function VisitasPanel() {
   return (
     <>
       <div className="vis-barra">
-        <label className="admin-sub">
-          Tramo{' '}
-          <select value={dia} onChange={(e) => cambiarDia(Number(e.target.value))}>
-            {dias.map((d) => (
-              <option key={d} value={d}>
-                {d} — {puntos.filter((p) => p.dia === d && p.c !== 'g').length} para hablar
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="vis-boton" onClick={() => cambiarDia(dia - 1)}>←</button>
-        <button type="button" className="vis-boton" onClick={() => cambiarDia(dia + 1)}>→</button>
-        <button
-          type="button"
-          className="vis-boton"
-          aria-pressed={verTodo}
-          onClick={() => { setVerTodo(!verTodo); setElegido(null); }}
-        >
-          Ver todo el cuadro
-        </button>
+        <span className="admin-sub">
+          <b>{ruta.length}</b> para hablar en este cuadrante, de {base.length}.
+          Se muestran las <b>{Math.min(VENTANA, ruta.length)}</b> que siguen: marcás una y entra otra.
+        </span>
         <button
           type="button"
           className="vis-boton"
@@ -468,16 +417,13 @@ export default function VisitasPanel() {
         <button type="button" className="vis-boton" onClick={abrirMaps}>
           Google Maps
         </button>
-        <span className="admin-sub">
-          El tramo {dia} se queda hasta que lo cambies vos.
-        </span>
       </div>
 
       {error ? <p className="admin-error">{error}</p> : null}
 
       <div className="vis-cuerpo">
         <section className="admin-card">
-          <h2>{verTodo ? 'El cuadro entero' : `El plano del tramo ${dia}`}</h2>
+          <h2>El cuadrante — Simbrón y Marcos Paz, 10 × 10 manzanas</h2>
           {/* LAS REFERENCIAS, ARRIBA DEL PLANO Y COMO TEXTO CORRIDO. En una
               fila de seis columnas cada una quedaba angosta y partida en dos
               renglones; así fluyen una al lado de la otra y bajan solas
@@ -565,25 +511,16 @@ export default function VisitasPanel() {
                   </g>
                 ))}
 
-              {ruta.length > 1 ? (
+              {/* LA LÍNEA ES LA DE LA COLA, no la de las 306. Dibujar el
+                  recorrido entero del cuadrante llena el plano de hilos que
+                  se cruzan y no se puede seguir ninguno; lo que se camina
+                  ahora son las diez que siguen. */}
+              {enLaCola.length > 1 ? (
                 <path
                   className="vis-ruta"
-                  d={`M ${ruta.map((p) => `${X(p.u)} ${Y(p.v)}`).join(' L ')}`}
+                  d={`M ${enLaCola.map((p) => `${X(p.u)} ${Y(p.v)}`).join(' L ')}`}
                 />
               ) : null}
-
-              {/* los de los otros días quedan apagados, para no perder de vista el barrio */}
-              {otrosDias.map((p) => (
-                <circle
-                  key={`o-${p.k}`}
-                  className="vis-pin vis-pin-otrodia"
-                  cx={X(p.u)}
-                  cy={Y(p.v)}
-                  r={2.4}
-                  fill={COLOR[p.c]}
-                  onClick={() => { if (ultimoMovido.current < 6) setElegido(p.k); }}
-                />
-              ))}
 
               {enElPlano.map((p) => (
                 <circle
@@ -597,18 +534,14 @@ export default function VisitasPanel() {
                 />
               ))}
 
-              {/* Los números, DESPUÉS de todos los círculos. Metidos al lado de
-                  su punto, el círculo del siguiente los tapaba. */}
-              {ruta.length <= 60 && enElPlano.map((p) => {
-                const n = orden.get(p.k);
-                if (!n || RADIO[p.c] < 6) return null;
-                return (
-                  <text key={`n-${p.k}`} className="vis-num"
-                    x={X(p.u)} y={Y(p.v) + 3} textAnchor="middle">
-                    {n}
-                  </text>
-                );
-              })}
+              {/* Los números, DESPUÉS de todos los círculos, y sólo los de la
+                  cola: el 1 al 10 es lo que hay que caminar. */}
+              {enLaCola.map((p, i) => (RADIO[p.c] >= 6 ? (
+                <text key={`n-${p.k}`} className="vis-num"
+                  x={X(p.u)} y={Y(p.v) + 3} textAnchor="middle">
+                  {i + 1}
+                </text>
+              ) : null))}
 
               {proximo ? (
                 <circle
@@ -657,10 +590,9 @@ export default function VisitasPanel() {
                   </button>
                 </p>
                 {sel.t ? <div><a href={`tel:${sel.t}`}>{sel.t}</a></div> : null}
-                <div className="vis-meta">
-                  tramo {sel.dia}
-                  {marcas[sel.k] ? <> · <b>{TIT[marcas[sel.k].estado]}</b></> : null}
-                </div>
+                {marcas[sel.k] ? (
+                  <div className="vis-meta"><b>{TIT[marcas[sel.k].estado]}</b></div>
+                ) : null}
                 {botonesDeEstado(sel)}
                 <div style={{ marginTop: 5 }}>
                   <a
