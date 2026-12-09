@@ -449,16 +449,24 @@
 
   <section id="como-funciona">
     <div class="container">
-      <!-- EL ENCABEZADO DE NIVEL 2 QUE FALTABA.
-           El árbol de encabezados saltaba de nivel 1 a nivel 3: las dos
-           secciones de "Cómo funciona" arrancaban directo en el nivel 3, y lo
-           único que parecía un título era un span "kicker" — que para un lector
-           de pantalla es texto suelto, no un título. Quien navega por
-           encabezados (que es como se recorre una página larga sin ver) se
-           encontraba con tres pasos sin saber de qué.
-           Va oculto a la vista: el diseño no cambia, la estructura sí.
-           Hallazgo H-W1-14. -->
-      <h2 class="solo-lectores">Cómo funciona</h2>
+      <!-- EL ENCABEZADO DE NIVEL 2, Y AHORA A LA VISTA.
+           Nació invisible (`solo-lectores`) para arreglar el árbol de
+           encabezados sin tocar el diseño: la sección saltaba de nivel 1 a
+           nivel 3 y lo único que parecía un título era un span "kicker", que
+           para un lector de pantalla es texto suelto. Quien recorre una página
+           larga por encabezados se encontraba con tres pasos sin saber de qué.
+           Hallazgo H-W1-14.
+           El 09/12/2026 pasó a verse, con el texto que él pidió —"seleccioná
+           qué necesitás"— y por un motivo concreto: la pestaña era lo que
+           decía "acá elegís tu lado". Sin ella y sin este título, alguien se
+           encuentra con dos listas de pasos y nada que le diga que una es para
+           él y la otra no.
+           Queda con el mismo patrón que el resto de la página —kicker arriba,
+           h2 abajo— así que es el diseño de siempre, no uno nuevo. -->
+      <div class="section-head">
+        <span class="kicker">Cómo funciona</span>
+        <h2>Seleccioná qué necesitás</h2>
+      </div>
       <!-- LAS PESTAÑAS SE FUERON (09/12/2026). Los títulos que antes eran
            botones ahora son encabezados de nivel 3, y los pasos bajaron a
            nivel 4: el árbol queda h2 "Cómo funciona" → h3 de cada lado → h4
