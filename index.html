@@ -191,21 +191,30 @@
   .section-head p{color:var(--muted); font-size:16.5px; margin-top:14px;}
 
   /* ---------- como funciona ---------- */
-  .tabs{
-    display:flex; justify-content:center; gap:0; margin-bottom:44px;
-    border:2.5px solid var(--ink); border-radius:12px; overflow:hidden; max-width:460px; margin-left:auto; margin-right:auto;
+  /* LOS DOS LADOS A LA VEZ, SIN PESTAÑAS (09/12/2026, pedido suyo: "que se
+     muestren ambos en vez de pestañas, Busco y ofrezco en la misma fila y al
+     mismo tiempo").
+     Antes eran dos pestañas y sólo una visible. El problema de eso en una
+     portada: quien llega no sabe todavía de qué lado está, y la pestaña
+     apagada esconde justo la mitad que podría convencerlo. Un plomero que
+     entra buscando trabajo caía en "Busco un servicio" y tenía que adivinar
+     que había otra solapa.
+     Las dos columnas son IGUALES en ancho a propósito: con una más grande, la
+     chica se lee como la opción secundaria, y acá ninguna de las dos lo es. */
+  .como-dos-lados{display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:start;}
+  .how-panel{display:flex; flex-direction:column; gap:22px;}
+  /* 4/3 y no 4/5 como cuando era una sola columna: a la mitad del ancho, una
+     foto vertical empuja los pasos abajo del pliegue, y los pasos son lo que
+     hay que leer. */
+  .how-panel img{border:3px solid var(--ink); border-radius:16px; box-shadow:8px 8px 0 var(--blue); aspect-ratio:4/3; object-fit:cover; width:100%; height:auto; display:block;}
+  /* El título que antes era la pestaña. Sin él, dos listas de pasos una al
+     lado de la otra no dicen cuál es cuál. */
+  .how-panel h3{
+    font-family:'Archivo Black'; font-size:clamp(19px,2.1vw,23px);
+    display:inline-block; align-self:start;
+    background:var(--ink); color:var(--yellow);
+    padding:10px 16px; border-radius:12px; border:2.5px solid var(--ink);
   }
-  .tab-btn{
-    flex:1; padding:14px 18px; font-weight:800; font-size:14.5px; text-align:center;
-    background:#fff; cursor:pointer; border:none; font-family:'Manrope';
-    border-right:2.5px solid var(--ink);
-  }
-  .tab-btn:last-child{border-right:none;}
-  .tab-btn.active{background:var(--ink); color:var(--yellow);}
-  .tabs-mobile{display:none;}
-  .how-panel{display:none; grid-template-columns:.9fr 1.1fr; gap:52px; align-items:center;}
-  .how-panel.active{display:grid;}
-  .how-panel img{border:3px solid var(--ink); border-radius:16px; box-shadow:8px 8px 0 var(--blue); aspect-ratio:4/5; object-fit:cover; width:100%; height:auto; display:block;}
   .steps{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:26px;}
   .steps li{display:flex; gap:18px;}
   .step-num{
@@ -214,14 +223,14 @@
     display:flex; align-items:center; justify-content:center;
     font-family:'Archivo Black'; font-size:16px;
   }
-  .step-body h3{font-size:17px; margin-bottom:4px;}
+  .step-body h4{font-size:17px; margin-bottom:4px;}
   .step-body p{margin:0; color:var(--muted); font-size:15px;}
   @media (max-width: 780px){
-    .tabs-desktop{display:none;}
-    .tabs-mobile{display:flex; margin-bottom:0;}
-    .how-panel{display:none;}
-    .how-panel.active{display:flex; flex-direction:column; gap:24px;}
-    .how-panel img{order:-1; width:100%; height:auto; aspect-ratio:4/5;}
+    /* En el teléfono se apilan: dos columnas de 160 px no son dos columnas,
+       son dos listas ilegibles. Siguen estando las dos, una debajo de la otra,
+       que es lo que se pidió — lo que no hay en ningún tamaño es una mitad
+       escondida. */
+    .como-dos-lados{grid-template-columns:1fr; gap:40px;}
   }
 
   /* ---------- oficios ---------- */
@@ -450,73 +459,77 @@
            Va oculto a la vista: el diseño no cambia, la estructura sí.
            Hallazgo H-W1-14. -->
       <h2 class="solo-lectores">Cómo funciona</h2>
-      <!-- role/aria-selected: se veían como pestañas y se anunciaban como
-           botones sueltos, sin decir cuál estaba elegida. Hallazgo H-W1-20. -->
-      <div class="tabs tabs-desktop" role="tablist">
-        <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-particular" data-tab="particular">Busco un servicio</button>
-        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-profesional" data-tab="profesional">Ofrezco un servicio</button>
-      </div>
-
-      <div class="how-panel active" id="panel-particular">
-        <img src="assets/particulares-plomeria.webp" alt="Persona mostrando el logo H de Hacelo Ya en el celular, con una canilla goteando de fondo">
-        <div class="tabs tabs-mobile" role="tablist">
-          <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-particular" data-tab="particular">Busco un servicio</button>
-          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-profesional" data-tab="profesional">Ofrezco un servicio</button>
+      <!-- LAS PESTAÑAS SE FUERON (09/12/2026). Los títulos que antes eran
+           botones ahora son encabezados de nivel 3, y los pasos bajaron a
+           nivel 4: el árbol queda h2 "Cómo funciona" → h3 de cada lado → h4
+           por paso, que es como se recorre una página sin ver. Con pestañas,
+           los dos lados eran h3 hermanos sin nada que los agrupara. -->
+      <div class="como-dos-lados">
+        <div class="how-panel" id="panel-particular">
+          <h3>Busco un servicio</h3>
+          <img src="assets/particulares-plomeria.webp" alt="Persona mostrando el logo H de Hacelo Ya en el celular, con una canilla goteando de fondo">
+          <ol class="steps">
+            <li>
+              <div class="step-num">1</div>
+              <div class="step-body">
+                <h4>¿Qué necesitás?</h4>
+                <p>Creá una postulación con imágenes, descripción, rangos horarios, etc.</p>
+              </div>
+            </li>
+            <li>
+              <div class="step-num">2</div>
+              <div class="step-body">
+                <h4>Elegí entre todos los presupuestos recibidos</h4>
+                <p>Compará precio, explicación, materiales, mano de obra, nivel de profesionalismo y cualidades como limpieza, orden y prolijidad, entre otras.</p>
+              </div>
+            </li>
+            <li>
+              <div class="step-num">3</div>
+              <div class="step-body">
+                <h4>Aceptá y coordiná la visita</h4>
+                <p>Cuando te decidas por el presupuesto que más se adapta a vos, aceptalo y coordiná la visita. No te preocupes por recordarlo: aparece en la agenda y te avisa los días anteriores a la obra.</p>
+              </div>
+            </li>
+          </ol>
         </div>
-        <ol class="steps">
-          <li>
-            <div class="step-num">1</div>
-            <div class="step-body">
-              <h3>¿Qué necesitás?</h3>
-              <p>Creá una postulación con imágenes, descripción, rangos horarios, etc.</p>
-            </div>
-          </li>
-          <li>
-            <div class="step-num">2</div>
-            <div class="step-body">
-              <h3>Elegí entre todos los presupuestos recibidos</h3>
-              <p>Compará precio, explicación, materiales, mano de obra, nivel de profesionalismo y cualidades como limpieza, orden y prolijidad, entre otras.</p>
-            </div>
-          </li>
-          <li>
-            <div class="step-num">3</div>
-            <div class="step-body">
-              <h3>Aceptá y coordiná la visita</h3>
-              <p>Cuando te decidas por el presupuesto que más se adapta a vos, aceptalo y coordiná la visita. No te preocupes por recordarlo: aparece en la agenda y te avisa los días anteriores a la obra.</p>
-            </div>
-          </li>
-        </ol>
-      </div>
 
-      <div class="how-panel" id="panel-profesional">
-        <img src="assets/profesionales-plomero.webp" alt="Plomero profesional arreglando una canilla en una cocina">
-        <div class="tabs tabs-mobile" role="tablist">
-          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-particular" data-tab="particular">Busco un servicio</button>
-          <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-profesional" data-tab="profesional">Ofrezco un servicio</button>
+        <div class="how-panel" id="panel-profesional">
+          <h3>Ofrezco un servicio</h3>
+          <img src="assets/profesionales-plomero.webp" alt="Plomero profesional arreglando una canilla en una cocina">
+          <ol class="steps">
+            <li>
+              <div class="step-num">1</div>
+              <div class="step-body">
+                <!-- YA NO PIDE EL DNI (09/12/2026, pedido suyo: "eliminá la
+                     parte de verificar con DNI, ya no es más obligatorio").
+                     Decía "Creá tu cuenta verificando tu identidad y domicilio
+                     con tu DNI y una factura reciente". Desde el 01/12 el alta
+                     profesional sólo pide el mail verificado, y desde el 27/11
+                     nadie sube documentos: era un requisito inventado que
+                     espantaba justo en el primer paso.
+                     El paso NO se borró, se dijo lo que de verdad hace falta.
+                     Borrarlo dejaba el lado profesional empezando en "elegí
+                     tus oficios", sin contar nunca cómo se entra. -->
+                <h4>Creá tu cuenta con tu mail</h4>
+                <p>Con el mail verificado ya podés ofrecer tus servicios. Verificar tu identidad es opcional: suma el distintivo de verificado en tus publicaciones.</p>
+              </div>
+            </li>
+            <li>
+              <div class="step-num">2</div>
+              <div class="step-body">
+                <h4>Elegí tus oficios y recibí pedidos</h4>
+                <p>Recibí todas las postulaciones de empleo relacionadas con tus conocimientos, si te encontrás en el rango de búsqueda del cliente.</p>
+              </div>
+            </li>
+            <li>
+              <div class="step-num">3</div>
+              <div class="step-body">
+                <h4>Presupuestá y construí reputación</h4>
+                <p>Enviá tu presupuesto. Si es aceptado, coordiná el trabajo y sumá calificaciones que te den más pedidos.</p>
+              </div>
+            </li>
+          </ol>
         </div>
-        <ol class="steps">
-          <li>
-            <div class="step-num">1</div>
-            <div class="step-body">
-              <h3>Verificá tu identidad</h3>
-              <p>Creá tu cuenta verificando tu identidad y domicilio con tu DNI y una factura reciente. Un proceso simple para dar seguridad a quien te contrata.</p>
-            </div>
-          </li>
-          <li>
-            <div class="step-num">2</div>
-            <div class="step-body">
-              <h3>Elegí tus oficios y recibí pedidos</h3>
-              <p>Recibí todas las postulaciones de empleo relacionadas con tus conocimientos, si te encontrás en el rango de búsqueda del cliente.</p>
-            </div>
-          </li>
-          <li>
-            <div class="step-num">3</div>
-            <div class="step-body">
-              <h3>Presupuestá y construí reputación</h3>
-              <p>Enviá tu presupuesto. Si es aceptado, coordiná el trabajo y sumá calificaciones que te den más pedidos.</p>
-            </div>
-          </li>
-        </ol>
       </div>
     </div>
   </section>
@@ -579,8 +592,19 @@
       <div class="safety-grid">
         <div class="safety-card">
           <div class="ic">ID</div>
-          <h3>Verificación de identidad</h3>
-          <p>Todo profesional confirma su identidad con su DNI y comprueba su domicilio con una factura reciente antes de poder ofrecer servicios. Los particulares también verifican su identidad, para dar seguridad a ambas partes.</p>
+          <!-- ESTO AFIRMABA ALGO QUE NO ES CIERTO (09/12/2026).
+               Decía: "Todo profesional confirma su identidad con su DNI y
+               comprueba su domicilio con una factura reciente ANTES de poder
+               ofrecer servicios". Desde el 27/11 nadie sube documentos y desde
+               el 01/12 el alta sólo pide el mail, así que la página le
+               prometía a quien contrata una revisión que no existe. Él señaló
+               el paso de "Cómo funciona"; esto es la misma afirmación, acá, y
+               es la peor de las dos: una es una instrucción de más, ésta es
+               una garantía de seguridad falsa.
+               Lo que se dice ahora es lo que de verdad hay: cuatro escalones,
+               voluntarios, y el nivel que alcanzó cada uno a la vista. -->
+          <h3>Verificación en cuatro escalones</h3>
+          <p>Cada cuenta puede verificar su mail, su teléfono, su identidad con el DNI y su domicilio. No es obligatorio, y justamente por eso se muestra: el nivel que alcanzó cada persona queda a la vista en su perfil y congelado en cada publicación, así sabés con quién estás tratando antes de escribirle.</p>
         </div>
         <div class="safety-card">
           <div class="ic">★</div>

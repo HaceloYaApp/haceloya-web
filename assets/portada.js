@@ -36,21 +36,15 @@
     });
   }
 
-  function showTab(which) {
-    document.querySelectorAll('.tab-btn').forEach(function (b) {
-      b.classList.remove('active');
-      b.setAttribute('aria-selected', 'false');
-    });
-    document.querySelectorAll('.how-panel').forEach(function (p) {
-      p.classList.remove('active');
-    });
-    document.querySelectorAll('.tab-btn[data-tab="' + which + '"]').forEach(function (b) {
-      b.classList.add('active');
-      b.setAttribute('aria-selected', 'true');
-    });
-    var panel = document.getElementById('panel-' + which);
-    if (panel) panel.classList.add('active');
-  }
+  // `showTab` se fue el 09/12/2026, con las pestañas de "Cómo funciona".
+  //
+  // Los dos lados —"Busco un servicio" y "Ofrezco un servicio"— se muestran
+  // ahora al mismo tiempo, uno al lado del otro, así que no hay nada que
+  // alternar: la página no tiene ni un estado que dependa de JavaScript. Es
+  // una mejora de robustez de arriba: antes, si este archivo no cargaba —la
+  // CSP ya rompió scripts de esta página dos veces, el 22/08 y el 19/09— el
+  // panel de profesionales quedaba invisible, porque sólo se mostraba con la
+  // clase `active` que ponía este código.
 
   // DE DÓNDE VINO EL QUE ENTRÓ A LA PORTADA (15/11/2026).
   //
@@ -168,12 +162,6 @@
 
     document.querySelectorAll('.menu-toggle').forEach(function (b) {
       b.addEventListener('click', toggleMobileMenu);
-    });
-
-    // El rubro sale de `data-tab`, que ya estaba en el HTML para otra cosa:
-    // así el botón no necesita repetir el valor en dos lugares.
-    document.querySelectorAll('.tab-btn[data-tab]').forEach(function (b) {
-      b.addEventListener('click', function () { showTab(b.dataset.tab); });
     });
 
     var form = document.getElementById('contactForm');
