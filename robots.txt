@@ -1,4 +1,8 @@
 User-agent: *
 Allow: /
+# NO LISTADA TODAVIA (09/12/2026). La guia del alta profesional esta escrita y
+# publicada pero sin aprobar: ni link desde la portada, ni en el sitemap, con
+# noindex en la pagina y esta linea. Cuando el la apruebe, se saca.
+Disallow: /ofrecer/
 
 Sitemap: https://haceloya.com/sitemap.xml
