@@ -60,7 +60,12 @@ type Datos = {
   porHora: number[];
   sistemas: Record<string, number>;
   sistemaPorCanal: Record<string, Record<string, number>>;
-  grupos: Array<{ titulo: string; canales: string[] }>;
+  // `link` lo decide el backend (functions/src/marketing.ts, GRUPOS) y dice si
+  // las piezas de ese grupo tienen un destino fijo que se puede copiar. Va en
+  // false para "La web" y para la campaña directa, y el comentario de allá
+  // explica por qué: los links de la campaña los genera la rueda con un número
+  // de mensaje adentro, y copiar el genérico rompería Difusión.
+  grupos: Array<{ titulo: string; canales: string[]; link?: boolean }>;
   porHoraSinFranja: number[];
   franja: { desde: number; hasta: number } | null;
   locales: Array<{ local: string; total: number }>;
@@ -192,6 +197,87 @@ const CONSERVAR_DIAS = 90;
 /** Cuántos escaneos trae el registro cerrado, y cuántos al expandirlo. */
 const MINIMIZADO = 50;
 const EXPANDIDO = 2000;
+
+// ---------------------------------------------------------------------------
+// EL LINK DE UNA PIEZA, PARA COPIAR (09/12/2026, pedido suyo).
+//
+// Cada QR impreso lleva adentro `haceloya.com/ir/?ref=<canal>` y hasta hoy ese
+// link no estaba escrito en ninguna pantalla: para mandarle a alguien el
+// destino de un afiche había que escanear el papel o rearmar la URL de memoria.
+//
+// SE MUESTRA COMPLETO Y NO ACORTADO. Un link a medias no se puede verificar, y
+// lo que más se hace con esto es justamente comprobar que el `ref` es el que
+// corresponde a la pieza.
+//
+// El botón usa el portapapeles del navegador, que sólo existe en https —el
+// sitio lo es— y puede estar negado por permisos. Si falla, se selecciona el
+// texto para que se pueda copiar a mano: una copia que no avisa que no copió
+// es peor que no tener botón.
+// ---------------------------------------------------------------------------
+const RAIZ_DE_LAS_PIEZAS = 'https://haceloya.com/ir/?ref=';
+
+function LinkDeLaPieza({ canal }: { canal: string }) {
+  const url = RAIZ_DE_LAS_PIEZAS + canal;
+  const [estado, setEstado] = useState<'' | 'copiado' | 'falló'>('');
+  const texto = useRef<HTMLSpanElement | null>(null);
+
+  // El cartelito vuelve a su lugar solo: un "copiado" que queda para siempre
+  // deja de decir si la última vez funcionó.
+  useEffect(() => {
+    if (!estado) return undefined;
+    const t = setTimeout(() => setEstado(''), 2500);
+    return () => clearTimeout(t);
+  }, [estado]);
+
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setEstado('copiado');
+    } catch {
+      setEstado('falló');
+      // Dejarlo seleccionado es la salida honesta: no copió, pero queda a un
+      // Ctrl+C de distancia.
+      try {
+        const nodo = texto.current;
+        if (nodo) {
+          const r = document.createRange();
+          r.selectNodeContents(nodo);
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(r);
+        }
+      } catch { /* ni eso: queda el texto a la vista para copiarlo a mano */ }
+    }
+  };
+
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 8,
+      marginTop: 6, flexWrap: 'wrap',
+    }}
+    >
+      <span
+        ref={texto}
+        className="admin-sub"
+        style={{
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+          fontSize: 11, wordBreak: 'break-all', userSelect: 'all',
+        }}
+      >
+        {url}
+      </span>
+      <button
+        type="button"
+        className="btn btn-outline"
+        style={{ padding: '2px 10px', fontSize: 11, lineHeight: 1.6 }}
+        onClick={copiar}
+        title={`Copiar el link de ${canal}`}
+      >
+        {estado === 'copiado' ? 'Copiado' : estado === 'falló' ? 'Copialo a mano' : 'Copiar'}
+      </button>
+    </div>
+  );
+}
 
 export default function MarketingPanel() {
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -602,6 +688,7 @@ export default function MarketingPanel() {
                                 {reparto(datos.sistemaPorCanal[canal])}
                               </div>
                             )}
+                            {g.link && <LinkDeLaPieza canal={canal} />}
                             {/* La barra se mide contra la pieza que más trajo, no contra
                                 el total: lo que interesa es comparar una con otra. */}
                             <div style={{ height: 6, borderRadius: 3, background: 'rgba(127,127,127,.25)', marginTop: 6 }}>

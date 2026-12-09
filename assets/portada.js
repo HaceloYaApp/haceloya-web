@@ -87,6 +87,13 @@
     return 'otro';
   }
 
+  // ¿Este navegador es de la casa? La marca la pone el panel de
+  // administración; acá sólo se lee. Si localStorage está bloqueado (incógnito)
+  // devuelve false y la visita se cuenta, que es el comportamiento de siempre.
+  function esDeLaCasa() {
+    try { return localStorage.getItem('haceloya:de-la-casa') === '1'; } catch (e) { return false; }
+  }
+
   function medirOrigen() {
     var ref = refDeLaUrl();
 
@@ -111,15 +118,31 @@
     // página se vaya. Acá la persona se queda leyendo, así que es menos
     // crítico, pero el que entra y toca descargar enseguida es justo el caso
     // en que fetch se cancelaría.
-    try {
-      // `de=portada` separa esto de los escaneos que caen en `/ir/`: los dos
-      // llaman al mismo endpoint y hasta hoy quedaban mezclados en el mismo
-      // total.
-      var u = AVISAR + '?ref=' + encodeURIComponent(ref)
-            + '&so=' + sistema() + '&de=portada';
-      if (navigator.sendBeacon) { navigator.sendBeacon(u); }
-      else { fetch(u, { method: 'POST', mode: 'no-cors', keepalive: true }); }
-    } catch (e) { /* que falle la estadística no puede romper la página */ }
+    // LAS VISITAS DE LA CASA NO SE CUENTAN (09/12/2026, pedido suyo).
+    //
+    // La marca la deja el panel de administración, que está en el MISMO origen
+    // (haceloya.com/agenda/) y por eso comparte localStorage. Ver
+    // agenda-app/src/utils/permisosDeAdmin.ts, que explica por qué va así y no
+    // con una sesión acá.
+    //
+    // Se sale antes de contar pero DESPUÉS de resolver el ref, así que el
+    // punto 2 —los badges— sigue funcionando igual: él tiene que poder probar
+    // que el botón de descargar lleva a donde debe.
+    if (esDeLaCasa()) {
+      // Se dice en consola a propósito: si no se avisara, probar un QR propio
+      // y ver que el número no se mueve parecería que la medición está rota.
+      try { console.info('[haceloya] navegador de la casa: esta visita no se cuenta'); } catch (e) { /* sin consola */ }
+    } else {
+      try {
+        // `de=portada` separa esto de los escaneos que caen en `/ir/`: los dos
+        // llaman al mismo endpoint y hasta hoy quedaban mezclados en el mismo
+        // total.
+        var u = AVISAR + '?ref=' + encodeURIComponent(ref)
+              + '&so=' + sistema() + '&de=portada';
+        if (navigator.sendBeacon) { navigator.sendBeacon(u); }
+        else { fetch(u, { method: 'POST', mode: 'no-cors', keepalive: true }); }
+      } catch (e) { /* que falle la estadística no puede romper la página */ }
+    }
 
     // 2. Los badges arrastran el MISMO ref, con `contado=1`.
     //

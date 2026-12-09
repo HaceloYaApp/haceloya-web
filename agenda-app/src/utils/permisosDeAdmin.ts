@@ -75,7 +75,7 @@ export async function misPermisosDeAdmin(): Promise<PermisosDeAdmin & { noSePudo
   try {
     const r = await httpsCallable(functions, 'misPermisosDeAdmin')({});
     const d = (r.data || {}) as Partial<PermisosDeAdmin>;
-    return {
+    const permisos = {
       admin: d.admin === true,
       moderacion: d.moderacion === true,
       mujer: d.mujer === true,
@@ -84,7 +84,48 @@ export async function misPermisosDeAdmin(): Promise<PermisosDeAdmin & { noSePudo
       saldo: d.saldo === true,
       alguno: d.alguno === true,
     };
+    marcarQueEsDeLaCasa(permisos.alguno);
+    return permisos;
   } catch {
+    // NO SE TOCA LA MARCA ACÁ. Si no se pudo preguntar, no se sabe si tiene
+    // acceso o no, y borrarla por las dudas haría que sus propias visitas
+    // vuelvan a contarse justo los días que el backend anda mal.
     return { ...SIN_PERMISOS, noSePudoPreguntar: true };
+  }
+}
+
+/** La marca que dice "este navegador es de la casa". */
+const MARCA_DE_LA_CASA = 'haceloya:de-la-casa';
+
+/**
+ * DEJA DICHO QUE ESTE NAVEGADOR ES DE LA CASA (09/12/2026, pedido suyo: "si se
+ * entra como admin, que no se cuente como visita a la página").
+ *
+ * El problema: el contador de visitas de la portada no distingue a nadie, así
+ * que cada vez que él abría haceloya.com para mirar algo se sumaba una visita.
+ * Con pocas visitas por día, mirar la página diez veces mueve el número más que
+ * la campaña entera: el panel terminaba midiéndolo a él.
+ *
+ * POR QUÉ FUNCIONA CON localStorage Y NO HACE FALTA LOGIN EN LA PORTADA. La
+ * portada (haceloya.com/) y el panel (haceloya.com/agenda/) son el MISMO
+ * origen, así que comparten localStorage. El panel es el único de los dos que
+ * sabe quién entró —ahí hay sesión y el servidor le contesta qué permisos
+ * tiene— y la portada, que no puede saberlo, se limita a leer la marca.
+ *
+ * Es por navegador, no por persona: si abre la portada desde el teléfono sin
+ * haber entrado nunca al panel ahí, esa visita se cuenta. Es la contra de no
+ * pedir sesión en la portada, y se arregla entrando una vez al panel.
+ *
+ * Se BORRA cuando el servidor dice que no tiene ningún permiso: si alguna vez
+ * se le saca el acceso a una cuenta, su navegador vuelve a contar como el de
+ * cualquiera.
+ */
+function marcarQueEsDeLaCasa(esDeLaCasa: boolean): void {
+  try {
+    if (esDeLaCasa) localStorage.setItem(MARCA_DE_LA_CASA, '1');
+    else localStorage.removeItem(MARCA_DE_LA_CASA);
+  } catch {
+    // Modo incógnito o storage bloqueado: que no se pueda marcar no puede
+    // romper el panel. La consecuencia es sólo que esa visita se cuenta.
   }
 }

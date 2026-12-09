@@ -65,8 +65,28 @@
     return 'otro';
   }
 
+  // ¿Navegador de la casa? La marca la deja el panel de administración, que
+  // está en el mismo origen. Ver agenda-app/src/utils/permisosDeAdmin.ts.
+  function esDeLaCasa(){
+    try { return localStorage.getItem('haceloya:de-la-casa') === '1'; } catch (e) { return false; }
+  }
+
   function avisar(canal){
     if (!canal) return;
+    // PROBAR UN QR PROPIO NO ES UN ESCANEO (09/12/2026).
+    //
+    // Va junto con lo mismo en la portada. Él pidió no contarse en las visitas
+    // a la página, y acá es peor: probar que un afiche nuevo lleva bien a la
+    // tienda es exactamente lo que más se hace con estos links, y cada prueba
+    // se sumaba al afiche como si fuera alguien que lo vio en la calle. Con
+    // pocos escaneos por pieza, eso no desvía el número: lo inventa.
+    //
+    // El salto a la tienda NO se toca: sigue llevando a donde debe, que es lo
+    // que se está probando.
+    if (esDeLaCasa()) {
+      try { console.info('[haceloya] navegador de la casa: este escaneo no se cuenta'); } catch (e) { /* sin consola */ }
+      return;
+    }
     // `de=ir` es la contracara de `de=portada`: separa el escaneo de un QR de
     // la visita a haceloya.com, que hasta el 07/12 se sumaban en el mismo
     // total y sólo se distinguían por cómo estaba escrito el ref.
