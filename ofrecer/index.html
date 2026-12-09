@@ -33,7 +33,7 @@
     margin:0; background:var(--bg); color:var(--ink); line-height:1.55;
     font-family:'Manrope',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
   }
-  .container{max-width:860px; margin:0 auto; padding:0 24px;}
+  .container{max-width:900px; margin:0 auto; padding:0 24px;}
   .hazard{
     height:16px;
     background:repeating-linear-gradient(-45deg, var(--ink) 0 14px, var(--yellow) 14px 28px);
@@ -67,25 +67,26 @@
   .antes li:last-child{margin-bottom:0;}
   .nada{background:var(--yellow); padding:1px 6px; border-radius:5px; font-weight:800;}
 
-  .paso{
-    display:grid; grid-template-columns:auto 1fr; gap:20px;
-    padding:38px 0; border-bottom:2px dashed rgba(20,20,15,.18);
-  }
+  /* UN PASO: el texto a la izquierda y la captura a la derecha, porque leer y
+     mirar la pantalla es la misma acción. En el teléfono se apila. */
+  .paso{padding:38px 0; border-bottom:2px dashed rgba(20,20,15,.18);}
   .paso:last-of-type{border-bottom:none;}
+  .paso-cabeza{display:flex; gap:16px; align-items:flex-start; margin-bottom:14px;}
   .num{
     width:46px; height:46px; border-radius:50%; flex:none;
     background:var(--yellow); border:2.5px solid var(--ink);
     display:flex; align-items:center; justify-content:center;
     font-family:'Archivo Black'; font-size:18px;
   }
-  .paso h2{font-family:'Archivo Black'; font-weight:400; font-size:clamp(20px,2.6vw,26px); margin:6px 0 10px;}
+  .paso h2{font-family:'Archivo Black'; font-weight:400; font-size:clamp(20px,2.6vw,26px); margin:6px 0 0;}
+  .paso-cuerpo{display:grid; grid-template-columns:1fr auto; gap:32px; align-items:start;}
   .paso p{margin:0 0 12px; font-size:16px; color:var(--muted);}
   .paso p strong{color:var(--ink);}
   .paso ul{margin:0 0 12px; padding-left:20px;}
   .paso li{font-size:15.5px; color:var(--muted); margin-bottom:6px;}
   .paso li strong{color:var(--ink);}
 
-  /* Lo que la app dice textualmente, para que se pueda reconocer en pantalla. */
+  /* Lo que la app dice textualmente, para reconocerlo en pantalla. */
   .dice{
     border-left:4px solid var(--blue); background:#F4F8FE;
     padding:10px 14px; margin:0 0 14px; border-radius:0 10px 10px 0;
@@ -99,31 +100,14 @@
   }
   .ojo b{font-family:'Archivo Black'; font-weight:400;}
 
-  /* ---------- LOS HUECOS DE LAS CAPTURAS ----------
-     Son un hueco A LA VISTA y no una imagen roto: mientras no esté la captura,
-     el cuadro dice exactamente qué tiene que mostrar y con qué nombre guardarla.
-     Así la página se puede leer y aprobar hoy, y poner una captura después es
-     copiar un archivo sin tocar una línea de HTML. */
-  figure.captura{margin:0 0 16px;}
+  figure.captura{margin:0; width:300px;}
   figure.captura img{
-    display:block; width:100%; max-width:340px; height:auto;
+    display:block; width:100%; height:auto;
     border:3px solid var(--ink); border-radius:16px; box-shadow:8px 8px 0 var(--blue);
   }
-  .hueco{
-    border:3px dashed var(--ink); border-radius:16px; background:#FAFAF7;
-    max-width:340px; padding:20px; text-align:center;
-  }
-  .hueco .etiqueta{
-    display:inline-block; background:var(--ink); color:var(--yellow);
-    font-weight:800; font-size:11px; letter-spacing:.1em; text-transform:uppercase;
-    padding:4px 10px; border-radius:999px; margin-bottom:10px;
-  }
-  .hueco .que{font-size:14.5px; color:var(--ink); margin:0 0 10px;}
-  .hueco .archivo{
-    font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px;
-    color:var(--muted); word-break:break-all;
-  }
-  figcaption{font-size:13.5px; color:var(--muted); margin-top:8px; max-width:340px;}
+  figcaption{font-size:13.5px; color:var(--muted); margin-top:10px;}
+  .dos-capturas{display:flex; gap:22px; flex-wrap:wrap;}
+  .dos-capturas figure.captura{width:260px;}
 
   .despues{
     border:2.5px solid var(--ink); border-radius:16px; padding:26px 24px;
@@ -144,8 +128,11 @@
   footer.pie{padding:30px 0 50px; font-size:14px; color:var(--muted);}
   footer.pie a{color:var(--blue);}
 
+  @media (max-width: 820px){
+    .paso-cuerpo{grid-template-columns:1fr; gap:20px;}
+    figure.captura{width:100%; max-width:320px;}
+  }
   @media (max-width: 620px){
-    .paso{grid-template-columns:1fr; gap:10px;}
     .num{width:40px; height:40px; font-size:16px;}
   }
   </style>
@@ -186,227 +173,251 @@
 
     <!-- ================= PASO 1 ================= -->
     <section class="paso">
-      <div class="num">1</div>
-      <div>
+      <div class="paso-cabeza">
+        <div class="num">1</div>
         <h2>Abrí el alta</h2>
-        <p>Hay <strong>dos caminos</strong> y los dos llevan al mismo formulario, directo, sin pantallas intermedias.</p>
-        <ul>
-          <li><strong>Desde la pantalla principal:</strong> la tarjeta «¿Querés ofrecer tus servicios?», con el botón amarillo abajo.</li>
-          <li><strong>Desde el menú:</strong> toca las tres rayas arriba a la izquierda y elegí «Convertite en profesional».</li>
-        </ul>
-        <div class="ojo">
-          <b>La tarjeta se puede cerrar</b> con la cruz, y no vuelve. Si la cerraste,
-          el alta sigue estando en el menú — ese no se esconde nunca hasta que seas
-          profesional.
+      </div>
+      <div class="paso-cuerpo">
+        <div>
+          <p>Hay <strong>dos caminos</strong> y los dos llevan al mismo formulario, directo, sin pantallas intermedias.</p>
+          <ul>
+            <li><strong>Desde la pantalla principal:</strong> la tarjeta «¿Querés ofrecer tus servicios?», con el botón amarillo abajo.</li>
+            <li><strong>Desde el menú:</strong> tocá las tres rayas de arriba a la izquierda. Vas a ver dos accesos al alta: la tarjeta «Convertirse en profesional» y, más abajo, «Convertite en profesional».</li>
+          </ul>
+          <div class="ojo">
+            <b>La tarjeta se puede cerrar</b> con la cruz, y no vuelve. Si la cerraste,
+            el alta sigue estando en el menú — ese no se esconde nunca hasta que seas
+            profesional.
+          </div>
         </div>
-
-        <figure class="captura">
-          <div class="hueco">
-            <span class="etiqueta">Captura 1</span>
-            <p class="que">La pantalla principal con la tarjeta «¿Querés ofrecer tus servicios?» completa: el título, los dos pasos y el botón «Quiero ofrecer mis servicios».</p>
-            <p class="archivo">capturas/01-tarjeta-inicio.webp</p>
-          </div>
-          <figcaption>El acceso desde la pantalla principal.</figcaption>
-        </figure>
-
-        <figure class="captura">
-          <div class="hueco">
-            <span class="etiqueta">Captura 2</span>
-            <p class="que">El menú lateral abierto, con «Convertite en profesional» a la vista.</p>
-            <p class="archivo">capturas/02-menu-alta.webp</p>
-          </div>
-          <figcaption>El mismo alta, desde el menú.</figcaption>
-        </figure>
+        <div class="dos-capturas">
+          <figure class="captura">
+            <img src="capturas/01-tarjeta-inicio.webp" alt="Pantalla principal de la app con la tarjeta «¿Querés ofrecer tus servicios?»: explica los dos pasos y tiene el botón amarillo «Quiero ofrecer mis servicios». Abajo se ve el catálogo de servicios con su dibujo: Plomería, Electricista, Gasista, Cerrajería.">
+            <figcaption>Desde la pantalla principal.</figcaption>
+          </figure>
+          <figure class="captura">
+            <img src="capturas/02-menu-alta.webp" alt="Menú lateral de la app abierto, con el selector Busco / Ofrezco, la tarjeta «Convertirse en profesional» y, más abajo en la lista, la opción «Convertite en profesional».">
+            <figcaption>Desde el menú.</figcaption>
+          </figure>
+        </div>
       </div>
     </section>
 
     <!-- ================= PASO 2 ================= -->
     <section class="paso">
-      <div class="num">2</div>
-      <div>
+      <div class="paso-cabeza">
+        <div class="num">2</div>
         <h2>La pantalla del alta</h2>
-        <p>Arriba te dice en una línea de qué se trata, y es importante que lo leas porque despeja la duda que frena a la mayoría:</p>
-        <div class="dice">
-          «Cargá lo que hacés. Con el mail confirmado ya podés: verificar tu identidad
-          es aparte y es opcional.»
-          <em>Es lo que dice la app, textual, abajo del título «Convertite en profesional».</em>
-        </div>
-        <p>De acá para abajo todo es <strong>un solo formulario</strong>. No hay «siguiente»: cargás lo que quieras y al final guardás una vez.</p>
-
-        <figure class="captura">
-          <div class="hueco">
-            <span class="etiqueta">Captura 3</span>
-            <p class="que">La pantalla «Convertite en profesional» desde arriba: el título, la bajada y el principio del formulario.</p>
-            <p class="archivo">capturas/03-alta-arriba.webp</p>
+      </div>
+      <div class="paso-cuerpo">
+        <div>
+          <p>Arriba te dice en una línea de qué se trata, y conviene leerlo porque despeja la duda que frena a la mayoría:</p>
+          <div class="dice">
+            «Cargá lo que hacés. Con el mail confirmado ya podés: verificar tu identidad
+            es aparte y es opcional.»
+            <em>Textual, abajo del título «Convertite en profesional».</em>
           </div>
+          <p>De acá para abajo es <strong>un solo formulario largo</strong>. No hay «siguiente»: cargás lo que quieras, bajás y guardás una vez. Las partes son seis, en este orden:</p>
+          <ul>
+            <li>Direcciones donde atendés</li>
+            <li>Datos profesionales — las tres decisiones</li>
+            <li>Experiencia — la general y la de cada rubro</li>
+            <li>Certificados, cursos y diplomas</li>
+            <li>Información de pago</li>
+            <li>Guardar</li>
+          </ul>
+        </div>
+        <figure class="captura">
+          <img src="capturas/03-alta-arriba.webp" alt="Pantalla «Convertite en profesional» desde arriba: el título, la bajada que aclara que con el mail confirmado ya se puede, la tarjeta cerrada de «Direcciones donde atendés» y el principio de «Datos profesionales».">
         </figure>
       </div>
     </section>
 
     <!-- ================= PASO 3 ================= -->
     <section class="paso">
-      <div class="num">3</div>
-      <div>
-        <h2>Direcciones donde atendés <span style="font-family:'Manrope';font-size:15px;font-weight:700;color:var(--muted)">— opcional</span></h2>
-        <p>La primera tarjeta viene <strong>cerrada</strong>, y la mayoría no tiene que abrirla. La app lo dice así:</p>
-        <div class="dice">
-          «Si atendés en la dirección que cargaste en tu perfil, no hace falta que llenes
-          nada acá. Esto es sólo para agregar OTROS lugares.»
-        </div>
-        <p>Sirve si das tus servicios, cursos o turnos en más de un lado: un taller, un consultorio, la casa de alguien. Las cargás una vez y después las elegís desde cada publicación sin volver a escribirlas.</p>
-        <div class="ojo">
-          <b>No son un dato de quién sos,</b> son de dónde trabajás: no cuentan para la
-          verificación de identidad. Si subís una factura de servicio a tu nombre con esa
-          dirección, la publicación muestra «Dirección verificada».
-        </div>
-
-        <figure class="captura">
-          <div class="hueco">
-            <span class="etiqueta">Captura 4</span>
-            <p class="que">La tarjeta «Direcciones donde atendés» desplegada, con el texto de arriba y el formulario para sumar una.</p>
-            <p class="archivo">capturas/04-direcciones.webp</p>
+      <div class="paso-cabeza">
+        <div class="num">3</div>
+        <h2>Direcciones donde atendés — opcional</h2>
+      </div>
+      <div class="paso-cuerpo">
+        <div>
+          <p>La primera tarjeta viene <strong>cerrada</strong>, y la mayoría no tiene que abrirla. Lo dice así:</p>
+          <div class="dice">
+            «Si atendés en la dirección que cargaste en tu perfil, no hace falta que llenes
+            nada acá. Esto es sólo para agregar OTROS lugares.»
           </div>
+          <p>Sirve si das tus servicios, cursos o turnos en más de un lado: un taller, un consultorio, la casa de alguien. Las cargás una vez y después las elegís desde cada publicación sin volver a escribirlas.</p>
+          <div class="ojo">
+            <b>No son un dato de quién sos,</b> son de dónde trabajás: no cuentan para la
+            verificación de identidad. Si subís una factura de servicio a tu nombre con esa
+            dirección, la publicación muestra «Dirección verificada».
+          </div>
+        </div>
+        <figure class="captura">
+          <img src="capturas/04-direcciones.webp" alt="La tarjeta «Direcciones donde atendés» desplegada, con el aviso de que no hace falta llenar nada si atendés en la dirección del perfil, y el botón «Agregar dirección».">
         </figure>
       </div>
     </section>
 
     <!-- ================= PASO 4 ================= -->
     <section class="paso">
-      <div class="num">4</div>
-      <div>
+      <div class="paso-cabeza">
+        <div class="num">4</div>
         <h2>Datos profesionales: tres decisiones separadas</h2>
-        <p>Acá está el corazón del alta. Son <strong>tres preguntas distintas</strong> y cada una se abre por separado. La app lo dice:</p>
-        <div class="dice">
-          «Son tres decisiones distintas y podés contestar una sola. Cada una se abre
-          por separado.»
-        </div>
-        <ul>
-          <li><strong>Ofrecer servicios y responder a presupuestos</strong> — lo que hacés.</li>
-          <li><strong>¿Enseñás tu oficio o das cursos?</strong> — lo que podés enseñar.</li>
-          <li><strong>Por servicio / oficio</strong> — el detalle de cada cosa que elegiste.</li>
-        </ul>
-        <p>Podés contestar una sola y guardar. No hay que completar las tres.</p>
-
-        <figure class="captura">
-          <div class="hueco">
-            <span class="etiqueta">Captura 5</span>
-            <p class="que">La sección «Datos profesionales» con los tres bloques cerrados, uno debajo del otro, mostrando el resumen de cada uno.</p>
-            <p class="archivo">capturas/05-tres-bloques.webp</p>
+      </div>
+      <div class="paso-cuerpo">
+        <div>
+          <p>Acá está el corazón del alta. Son <strong>tres preguntas distintas</strong> y cada una se abre por separado:</p>
+          <ul>
+            <li><strong>Ofrecer servicios y responder a presupuestos</strong> — lo que hacés.</li>
+            <li><strong>¿Vas a publicar ofertas de trabajo?</strong> — si además buscás gente para contratar.</li>
+            <li><strong>¿Enseñás tu oficio o das cursos?</strong> — lo que podés enseñar.</li>
+          </ul>
+          <div class="dice">
+            «Son tres decisiones distintas y podés contestar una sola. Cada una se abre
+            por separado.»
           </div>
+          <p>Mientras no elijas nada, las tres dicen «Todavía no elegiste ninguno».</p>
+        </div>
+        <figure class="captura">
+          <img src="capturas/05-tres-bloques.webp" alt="La sección «Datos profesionales» con los tres bloques cerrados: Ofrecer servicios y responder a presupuestos, ¿Vas a publicar ofertas de trabajo? y ¿Enseñás tu oficio o das cursos?, los tres con el texto «Todavía no elegiste ninguno». Abajo empieza la sección Experiencia.">
         </figure>
       </div>
     </section>
 
     <!-- ================= PASO 5 ================= -->
     <section class="paso">
-      <div class="num">5</div>
-      <div>
+      <div class="paso-cabeza">
+        <div class="num">5</div>
         <h2>Elegí lo que hacés</h2>
-        <p>Abrí el primer bloque y vas a encontrar <strong>tres listas</strong>, cada una con sus secciones:</p>
-        <ul>
-          <li><strong>Servicios / Oficios</strong> — plomería, electricidad, pintura, fletes, peluquería, cerrajería… lo que se hace a pedido.</li>
-          <li><strong>Actividades</strong> — lo que tiene horario fijo y gente que se anota: yoga, fútbol, danza, natación.</li>
-          <li><strong>Turnos</strong> — lo que se atiende por cita: odontología, kinesiología, veterinaria, estética.</li>
-        </ul>
-        <p>Las tres juntas son más de <strong>350 rubros</strong>, agrupados por sección para que no tengas que recorrer una lista interminable. Tocá la pastilla de cada cosa que hacés — <strong>podés elegir todas las que quieras, de las tres listas</strong>.</p>
-        <div class="ojo">
-          <b>Esto es lo que te hace aparecer.</b> Cuando alguien de tu zona busca ese
-          rubro, apareces vos. Y recibís los pedidos de presupuesto de ese rubro. Si no
-          elegís ninguno, tu perfil existe pero nadie te encuentra.
+      </div>
+      <div class="paso-cuerpo">
+        <div>
+          <p>Abrí el primer bloque y vas a encontrar <strong>tres listas</strong>:</p>
+          <ul>
+            <li><strong>Servicios / Oficios</strong> — lo que se hace a pedido: plomería, electricidad, pintura, fletes, cerrajería.</li>
+            <li><strong>Actividades</strong> — lo que tiene horario fijo y gente que se anota: yoga, fútbol, danza, natación.</li>
+            <li><strong>Turnos</strong> — lo que se atiende por cita: odontología, kinesiología, veterinaria, estética.</li>
+          </ul>
+          <p>Cada lista se abre en <strong>secciones con el número de rubros al lado</strong> —Hogar y reparaciones (33), Automotor (19), Limpieza (8)…— y arriba hay un buscador, por si ya sabés qué buscás. Entre las tres listas son más de <strong>350 rubros</strong>.</p>
+          <p>Tocá la pastilla de cada cosa que hacés: queda <strong>en negro</strong>, y el título de la sección pasa a decir «(33, 2 elegidos)». <strong>Podés elegir todas las que quieras, de las tres listas.</strong></p>
+          <div class="ojo">
+            <b>Esto es lo que te hace aparecer.</b> Cuando alguien de tu zona busca ese
+            rubro, aparecés vos, y recibís sus pedidos de presupuesto. Es además lo
+            único obligatorio de todo el formulario.
+          </div>
         </div>
-
-        <figure class="captura">
-          <div class="hueco">
-            <span class="etiqueta">Captura 6</span>
-            <p class="que">El bloque «Ofrecer servicios y responder a presupuestos» abierto, con las tres listas cerradas: Servicios / Oficios, Actividades y Turnos.</p>
-            <p class="archivo">capturas/06-tres-listas.webp</p>
-          </div>
-        </figure>
-
-        <figure class="captura">
-          <div class="hueco">
-            <span class="etiqueta">Captura 7</span>
-            <p class="que">Una lista abierta —por ejemplo Servicios / Oficios— mostrando las secciones y las pastillas con su dibujo, con dos o tres ya elegidas para que se vea cómo queda lo seleccionado.</p>
-            <p class="archivo">capturas/07-pastillas.webp</p>
-          </div>
-          <figcaption>Cada rubro tiene su propia ilustración.</figcaption>
-        </figure>
+        <div class="dos-capturas">
+          <figure class="captura">
+            <img src="capturas/06-tres-listas.webp" alt="El bloque «Ofrecer servicios y responder a presupuestos» abierto, con su explicación y las tres listas cerradas: Servicios / Oficios, Actividades y Turnos.">
+            <figcaption>Las tres listas.</figcaption>
+          </figure>
+          <figure class="captura">
+            <img src="capturas/07-secciones.webp" alt="La lista «Servicios / Oficios» abierta, con un buscador arriba y las secciones con su cantidad: Hogar y reparaciones (33), Climatización y electrodomésticos (5), Limpieza (8), Construcción e ingeniería (10), Automotor (19), Tecnología (10), Mudanzas y logística (3), Seguridad (3).">
+            <figcaption>Las secciones, con cuántos rubros tiene cada una.</figcaption>
+          </figure>
+          <figure class="captura">
+            <img src="capturas/08-pastillas.webp" alt="La sección «Hogar y reparaciones» abierta mostrando las pastillas de cada oficio. Plomería y Electricista están elegidas, en negro, y el título de la sección dice «(33, 2 elegidos)».">
+            <figcaption>Elegidas, en negro.</figcaption>
+          </figure>
+        </div>
       </div>
     </section>
 
     <!-- ================= PASO 6 ================= -->
     <section class="paso">
-      <div class="num">6</div>
-      <div>
-        <h2>¿Enseñás tu oficio?</h2>
-        <p>El segundo bloque es para eso, y es independiente del primero: podés enseñar sin ofrecer el servicio, y al revés.</p>
-        <div class="dice">
-          «Elegí los rubros en los que podés enseñar. Después publicás en la pestaña
-          Cursos y oficios, con tus días, horarios, cupos y el precio total.»
-        </div>
-        <p>Elegir acá te <strong>habilita</strong> a publicar un curso; el curso en sí —con sus fechas, cupos y precio— lo cargás después, desde la pestaña de cursos.</p>
-
-        <figure class="captura">
-          <div class="hueco">
-            <span class="etiqueta">Captura 8</span>
-            <p class="que">El bloque «¿Enseñás tu oficio o das cursos?» abierto, con la lista de rubros para enseñar.</p>
-            <p class="archivo">capturas/08-ensenar.webp</p>
+      <div class="paso-cabeza">
+        <div class="num">6</div>
+        <h2>Completá cada cosa que elegiste</h2>
+      </div>
+      <div class="paso-cuerpo">
+        <div>
+          <p>Apenas elegís algo, más abajo aparece <strong>«Por servicio / oficio»</strong> con un cartelito amarillo que dice cuántos te faltan: «2 sin cargar». Es la parte que te diferencia del resto, y la app explica por qué:</p>
+          <div class="dice">
+            «Tocá cada uno y cargá hace cuánto lo hacés, en qué horario atendés y los
+            certificados de ese rubro. No es lo mismo llevar años en uno que estar
+            empezando en otro, y quien te contrata lo mira.»
           </div>
-        </figure>
+          <p>Tocás el <strong>+</strong> de cada rubro y se abre una ficha con:</p>
+          <ul>
+            <li><strong>¿Hace cuánto hacés esto?</strong> — años y meses, de ese rubro puntual.</li>
+            <li><strong>Tu nivel en esto</strong> — Básico, Intermedio, Profesional o Matriculado.</li>
+            <li><strong>Horario de atención</strong> — en palabras, o el botón «24 hs».</li>
+            <li><strong>Información adicional</strong> — zonas, urgencias, garantía.</li>
+          </ul>
+          <div class="ojo">
+            <b>Ojo con el nivel:</b> la app avisa que «sin nivel cargado, este rubro no
+            entra en las publicaciones que piden uno». O sea que dejarlo vacío te deja
+            afuera de algunos pedidos sin que nadie te lo diga después.
+          </div>
+        </div>
+        <div class="dos-capturas">
+          <figure class="captura">
+            <img src="capturas/09-por-rubro.webp" alt="La sección «Por servicio / oficio» con el cartel amarillo «2 sin cargar», agrupando los rubros elegidos bajo el título HOGAR Y REPARACIONES: Plomería y Electricista, los dos con la leyenda «Sin cargar» y un botón +.">
+            <figcaption>Los que elegiste, esperando su detalle.</figcaption>
+          </figure>
+          <figure class="captura">
+            <img src="capturas/10-detalle-de-un-rubro.webp" alt="La ficha de Plomería abierta: ¿Hace cuánto hacés esto? con Años y Meses, «Tu nivel en esto» con las opciones Básico, Intermedio, Profesional y Matriculado, el horario de atención con un botón de 24 hs, un campo de información adicional, y los botones Cancelar y Guardar.">
+            <figcaption>La ficha de un rubro.</figcaption>
+          </figure>
+        </div>
       </div>
     </section>
 
     <!-- ================= PASO 7 ================= -->
     <section class="paso">
-      <div class="num">7</div>
-      <div>
-        <h2>Completá cada cosa que elegiste</h2>
-        <p>El tercer bloque, «Por servicio / oficio», es el que te diferencia del resto. Para <strong>cada rubro</strong> que elegiste cargás:</p>
-        <ul>
-          <li><strong>Años de experiencia</strong> en eso puntual.</li>
-          <li><strong>Nivel</strong> — hasta dónde llegás.</li>
-          <li><strong>Días y horarios</strong> en que lo hacés.</li>
-          <li><strong>Precio</strong> de referencia.</li>
-          <li><strong>Matrícula</strong>, si tu rubro la necesita: la cargás acá y queda a la vista en tu perfil.</li>
-        </ul>
-        <div class="ojo">
-          <b>Es lo que lee quien te va a contratar</b> cuando compara presupuestos.
-          Dos plomeros con el mismo precio no son lo mismo si uno tiene veinte años y el
-          otro dos, y esto es donde se ve.
-        </div>
-
-        <figure class="captura">
-          <div class="hueco">
-            <span class="etiqueta">Captura 9</span>
-            <p class="que">El bloque «Por servicio / oficio» abierto, con un rubro desplegado y sus campos: años, nivel, días, horarios, precio y matrícula.</p>
-            <p class="archivo">capturas/09-detalle-por-rubro.webp</p>
+      <div class="paso-cabeza">
+        <div class="num">7</div>
+        <h2>Tu experiencia, tus títulos y cómo cobrás</h2>
+      </div>
+      <div class="paso-cuerpo">
+        <div>
+          <p>Lo que sigue es <strong>todo opcional</strong>, y es lo que le da cuerpo a tu perfil:</p>
+          <ul>
+            <li><strong>¿Hace cuánto trabajás por tu cuenta?</strong> — los años trabajando de forma independiente, más allá del rubro. Se usa para los servicios que no tengan su propia antigüedad cargada arriba.</li>
+            <li><strong>Contanos tu experiencia</strong>, <strong>Virtudes y habilidades</strong> y <strong>Otros conocimientos</strong> — en tus palabras.</li>
+            <li><strong>Certificados, cursos y diplomas</strong> — todos los que quieras. Son los generales y se suman a los que hayas cargado dentro de cada rubro, no los reemplazan.</li>
+            <li><strong>Información de pago</strong> — CBU y alias, para recibir pagos.</li>
+          </ul>
+          <div class="ojo">
+            <b>Sobre los datos de pago:</b> sólo se le muestran al cliente cuando aceptás
+            un trabajo. Hacelo Ya <strong>nunca</strong> te va a pedir la clave del
+            homebanking ni el código del cajero. Si alguien te los pide en nombre de la
+            app, no es la app.
           </div>
-        </figure>
+        </div>
       </div>
     </section>
 
     <!-- ================= PASO 8 ================= -->
     <section class="paso">
-      <div class="num">8</div>
-      <div>
+      <div class="paso-cabeza">
+        <div class="num">8</div>
         <h2>Guardá</h2>
-        <p>Abajo hay <strong>dos botones, y los dos guardan</strong>:</p>
-        <ul>
-          <li><strong>Guardar</strong> — listo, ya sos profesional y empezás a recibir pedidos.</li>
-          <li><strong>Guardar y verificar</strong> — guarda lo mismo y te lleva a la pantalla de verificación, para que de una sumes el distintivo. Es opcional, podés hacerlo cuando quieras.</li>
-        </ul>
-        <div class="ojo">
-          <b>No hay aprobación de nadie.</b> Al guardar ya estás ofreciendo. Nadie revisa
-          nada ni te hace esperar.
-        </div>
-
-        <figure class="captura">
-          <div class="hueco">
-            <span class="etiqueta">Captura 10</span>
-            <p class="que">El final del formulario con los dos botones: «Guardar» y «Guardar y verificar».</p>
-            <p class="archivo">capturas/10-guardar.webp</p>
+      </div>
+      <div class="paso-cuerpo">
+        <div>
+          <p>Abajo de todo hay <strong>dos botones, y los dos guardan</strong>:</p>
+          <ul>
+            <li><strong>Guardar</strong> — listo, ya sos profesional y empezás a recibir pedidos.</li>
+            <li><strong>Guardar y verificar</strong> — guarda lo mismo y te lleva a la pantalla de verificación, para que de una sumes el distintivo. Podés hacerlo cuando quieras.</li>
+          </ul>
+          <p>Si «Guardar» te aparece <strong>gris</strong>, fijate el renglón de abajo: dice «Requerido: al menos un servicio, actividad o turno». Es lo único obligatorio. En cuanto elegís uno, el botón se pone <strong>verde</strong>.</p>
+          <div class="ojo">
+            <b>No hay aprobación de nadie.</b> Al guardar ya estás ofreciendo. Nadie
+            revisa nada ni te hace esperar.
           </div>
-        </figure>
+        </div>
+        <div class="dos-capturas">
+          <figure class="captura">
+            <img src="capturas/11-guardar-gris.webp" alt="El final del formulario con el botón Guardar en gris, deshabilitado, y debajo el aviso «Requerido: al menos un servicio, actividad o turno». El botón «Guardar y verificar» sí está disponible.">
+            <figcaption>Sin elegir ningún rubro: gris.</figcaption>
+          </figure>
+          <figure class="captura">
+            <img src="capturas/12-guardar-verde.webp" alt="El mismo final del formulario, ahora con el botón Guardar en verde y habilitado, después de haber elegido dos oficios.">
+            <figcaption>Con al menos uno elegido: verde.</figcaption>
+          </figure>
+        </div>
       </div>
     </section>
 
@@ -416,7 +427,7 @@
     <div class="despues">
       <h2>Y después, ¿qué pasa?</h2>
       <p>Tu perfil queda como profesional y empezás a recibir los pedidos de presupuesto de tus rubros, de la gente que está en tu zona. Cada trabajo que termines suma una calificación, y las calificaciones te traen más pedidos.</p>
-      <p>Lo que elegiste no es para siempre: podés sumar o sacar rubros, cambiar precios y horarios cuando quieras, desde «Editar perfil profesional».</p>
+      <p>Lo que elegiste no es para siempre: podés sumar o sacar rubros, cambiar horarios y datos cuando quieras, desde «Editar perfil profesional».</p>
       <p>Y si en algún momento querés el distintivo de verificado, la verificación tiene cuatro escalones —mail, teléfono, identidad y domicilio— y cada uno es voluntario. El nivel que alcanzaste se ve en tu perfil y queda guardado en cada publicación.</p>
     </div>
   </div>
@@ -439,7 +450,7 @@
 
       <details>
         <summary>¿Puedo ofrecer más de una cosa?</summary>
-        <p>Sí, todas las que hagas, y de las tres listas a la vez: servicios, actividades con horario fijo y turnos. Cada una con su propia experiencia, horarios y precio.</p>
+        <p>Sí, todas las que hagas, y de las tres listas a la vez: servicios, actividades con horario fijo y turnos. Cada una con su propia antigüedad, nivel y horario.</p>
       </details>
 
       <details>
@@ -448,13 +459,18 @@
       </details>
 
       <details>
-        <summary>Mi oficio necesita matrícula. ¿Dónde la cargo?</summary>
-        <p>En el paso 7, junto con los datos de ese rubro. Queda a la vista en tu perfil. Se declara una vez y no se puede cambiar después, así que fijate bien el número antes de guardar.</p>
+        <summary>Mi oficio necesita matrícula. ¿Dónde va?</summary>
+        <p>«Matriculado» es una de las opciones de «Tu nivel en esto», dentro de la ficha de cada rubro. Elegís ese nivel y queda a la vista en tu perfil para ese rubro puntual, no para todos.</p>
       </details>
 
       <details>
         <summary>¿Tengo que completar todo de una?</summary>
-        <p>No. Podés elegir un solo rubro y guardar, y volver otro día a cargar el resto. Lo que no cargues no se pierde ni te traba.</p>
+        <p>No. Lo único obligatorio es elegir al menos un servicio, actividad o turno. Todo lo demás —experiencia, certificados, datos de pago, el detalle de cada rubro— lo podés cargar después, cuando quieras.</p>
+      </details>
+
+      <details>
+        <summary>Elegí un rubro y no cargué su ficha. ¿Pasa algo?</summary>
+        <p>Podés guardar igual, pero perdés pedidos sin enterarte: la app avisa que «sin nivel cargado, este rubro no entra en las publicaciones que piden uno». Son dos minutos por rubro y es lo que mira quien te contrata.</p>
       </details>
     </div>
   </section>
