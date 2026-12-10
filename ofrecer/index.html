@@ -128,9 +128,32 @@
   footer.pie{padding:30px 0 50px; font-size:14px; color:var(--muted);}
   footer.pie a{color:var(--blue);}
 
+
+  /* EL RECORRIDO: el video del celular, con el mismo marco que las capturas.
+     No arranca solo — son 26 MB y 2:40 con sonido; `preload="metadata"` baja
+     unos kilobytes, no el video entero: quien no lo toca no lo descarga. */
+  .recorrido{
+    border:2.5px solid var(--ink); border-radius:16px; background:var(--card);
+    padding:24px; margin:28px 0 8px; box-shadow:6px 6px 0 var(--yellow);
+    display:grid; grid-template-columns:1fr auto; gap:28px; align-items:center;
+  }
+  .recorrido h2{font-family:'Archivo Black'; font-weight:400; font-size:21px; margin:0 0 10px;}
+  .recorrido p{margin:0 0 10px; font-size:15.5px; color:var(--muted);}
+  .recorrido p:last-child{margin-bottom:0;}
+  .recorrido .dura{
+    display:inline-block; background:var(--yellow); border:2px solid var(--ink);
+    border-radius:999px; padding:1px 10px; font-weight:800; font-size:13px;
+  }
+  .recorrido video{
+    display:block; width:300px; height:auto; background:#000;
+    border:3px solid var(--ink); border-radius:16px; box-shadow:8px 8px 0 var(--blue);
+  }
+
   @media (max-width: 820px){
     .paso-cuerpo{grid-template-columns:1fr; gap:20px;}
     figure.captura{width:100%; max-width:320px;}
+    .recorrido{grid-template-columns:1fr; gap:20px; justify-items:center;}
+    .recorrido video{width:100%; max-width:320px;}
   }
   @media (max-width: 620px){
     .num{width:40px; height:40px; font-size:16px;}
@@ -167,6 +190,26 @@
         <li><span class="nada">No hace falta</span> DNI, ni factura, ni esperar que nadie te apruebe. Verificar tu identidad es otra cosa, va aparte y es <strong>opcional</strong>: suma el distintivo de verificado en tus publicaciones, pero no te habilita ni te frena.</li>
       </ul>
     </div>
+  </div>
+
+  <div class="container">
+    <section class="recorrido">
+      <div>
+        <h2>Antes que nada, mirá la app por dentro</h2>
+        <p><span class="dura">2 min 40</span> de recorrido: el buscador, los pedidos de
+          presupuesto, los cursos, el market, las ofertas de trabajo y el perfil
+          profesional — el mismo que vas a completar más abajo.</p>
+        <p>Tiene sonido. Si lo mirás desde el teléfono, tocá el botón de pantalla completa.</p>
+        <p style="font-size:14px;">Hay unos segundos borroneados a propósito: son los
+          datos personales de la cuenta con la que se grabó.</p>
+      </div>
+      <video controls preload="metadata" playsinline width="1080" height="1920"
+             poster="video/portada.webp">
+        <source src="video/recorrido.mp4" type="video/mp4">
+        Tu navegador no puede reproducir el video.
+        <a href="video/recorrido.mp4">Descargalo acá</a>.
+      </video>
+    </section>
   </div>
 
   <main class="container">
