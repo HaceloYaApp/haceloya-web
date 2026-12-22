@@ -159,6 +159,30 @@
     });
   }
 
+  // QUÉ TOCAN ADENTRO DE LA PÁGINA (22/12/2026, pedido suyo: "medir los
+  // clicks y a dónde redirige, así rastreamos lo que hace la gente").
+  //
+  // Cada botón o link medido lleva `data-clic` con el nombre de la pieza, que
+  // tiene que estar en CANALES de functions/src/marketing.ts: si no, cae en
+  // "otros". Va con `de=clic` para que el servidor NO lo sume a las visitas
+  // (esta persona ya se contó al llegar). El "a dónde fue" es `so`: el botón
+  // lleva a /ir/, que manda el iPhone a la App Store y el Android a Play.
+  //
+  // sendBeacon porque el toque casi siempre se va de la página enseguida.
+  function avisarClic(pieza) {
+    if (!pieza || esDeLaCasa()) return;
+    try {
+      var u = AVISAR + '?ref=' + encodeURIComponent(pieza) + '&so=' + sistema() + '&de=clic';
+      if (navigator.sendBeacon) { navigator.sendBeacon(u); }
+      else { fetch(u, { method: 'POST', mode: 'no-cors', keepalive: true }); }
+    } catch (e) { /* que falle la estadística no puede frenar el toque */ }
+  }
+  function enchufarClics() {
+    document.querySelectorAll('[data-clic]').forEach(function (a) {
+      a.addEventListener('click', function () { avisarClic(a.getAttribute('data-clic')); });
+    });
+  }
+
   // EL VIDEO DE CADA ROL, EN UNA VENTANA (22/12/2026).
   //
   // El link es un <a> de verdad (href al .mp4): si este archivo no carga o el
@@ -168,6 +192,9 @@
     var modal = document.getElementById('modalVideo');
     if (!modal || typeof modal.showModal !== 'function') return;
     var video = modal.querySelector('video');
+    // Qué avisar si lo ve hasta el final: lo pone el link que lo abrió.
+    var alTerminar = '';
+    video.addEventListener('ended', function () { avisarClic(alTerminar); alTerminar = ''; });
     function cerrar() {
       video.pause(); video.removeAttribute('src'); video.load();
       if (modal.open) modal.close();
@@ -176,6 +203,7 @@
       a.addEventListener('click', function (e) {
         e.preventDefault();
         video.src = a.getAttribute('data-video');
+        alTerminar = a.getAttribute('data-fin') || '';
         modal.showModal();
         var p = video.play(); if (p && p.catch) p.catch(function () { /* sin autoplay: queda el botón */ });
       });
@@ -189,6 +217,7 @@
   function enchufar() {
     medirOrigen();
     enchufarVideos();
+    enchufarClics();
 
     document.querySelectorAll('.menu-toggle').forEach(function (b) {
       b.addEventListener('click', toggleMobileMenu);

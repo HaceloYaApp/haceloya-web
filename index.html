@@ -542,12 +542,11 @@
                Va a /ir/, como los badges, y lleva `data-descarga` para que
                portada.js le arrastre el mismo ref que a ellos. -->
           <div class="rol-cta">
-            <a href="/ir/?ref=web-lanzamiento" class="btn btn-yellow btn-rol" data-descarga>Empezá a buscar <span aria-hidden="true">→</span></a>
-            <!-- EL VIDEO DE CADA ROL: se abre en una ventana encima de la
-                 página (portada.js). Queda oculto con `hidden` hasta que el
-                 archivo exista en assets/video-busco.mp4: sin él, el link abría una ventana
-                 vacía. Cuando esté, se borra el `hidden` y listo. -->
-            <a href="assets/video-busco.mp4" class="link-video" data-video="assets/video-busco.mp4" hidden><svg class="ic-video" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-3.5v11L16 14z"/></svg>Mirá el video: cómo funciona el rol Busco</a>
+            <a href="/ir/?ref=web-lanzamiento" class="btn btn-yellow btn-rol" data-descarga data-clic="clic-boton-busco">Empezá a buscar <span aria-hidden="true">→</span></a>
+            <!-- EL VIDEO DEL ROL: se abre en una ventana encima de la página
+                 (portada.js). Sale de «Timeline 1.mov»: arranque común + el
+                 tramo de este rol + el cierre común, con la música de corrido. -->
+            <a href="assets/video-busco.mp4" class="link-video" data-video="assets/video-busco.mp4" data-clic="clic-video-busco" data-fin="fin-video-busco"><svg class="ic-video" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-3.5v11L16 14z"/></svg>Mirá el video: cómo funciona el rol Busco</a>
           </div>
         </div>
 
@@ -593,12 +592,11 @@
                Va a /ir/, como los badges, y lleva `data-descarga` para que
                portada.js le arrastre el mismo ref que a ellos. -->
           <div class="rol-cta">
-            <a href="/ir/?ref=web-lanzamiento" class="btn btn-yellow btn-rol" data-descarga>Ofrecé tus servicios <span aria-hidden="true">→</span></a>
-            <!-- EL VIDEO DE CADA ROL: se abre en una ventana encima de la
-                 página (portada.js). Queda oculto con `hidden` hasta que el
-                 archivo exista en assets/video-ofrezco.mp4: sin él, el link abría una ventana
-                 vacía. Cuando esté, se borra el `hidden` y listo. -->
-            <a href="assets/video-ofrezco.mp4" class="link-video" data-video="assets/video-ofrezco.mp4" hidden><svg class="ic-video" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-3.5v11L16 14z"/></svg>Mirá el video: cómo funciona el rol Ofrezco</a>
+            <a href="/ir/?ref=web-lanzamiento" class="btn btn-yellow btn-rol" data-descarga data-clic="clic-boton-ofrezco">Ofrecé tus servicios <span aria-hidden="true">→</span></a>
+            <!-- EL VIDEO DEL ROL: se abre en una ventana encima de la página
+                 (portada.js). Sale de «Timeline 1.mov»: arranque común + el
+                 tramo de este rol + el cierre común, con la música de corrido. -->
+            <a href="assets/video-ofrezco.mp4" class="link-video" data-video="assets/video-ofrezco.mp4" data-clic="clic-video-ofrezco" data-fin="fin-video-ofrezco"><svg class="ic-video" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-3.5v11L16 14z"/></svg>Mirá el video: cómo funciona el rol Ofrezco</a>
           </div>
         </div>
       </div>
@@ -776,11 +774,11 @@
            ahora dentro de un botón con borde, sombra y la palabra "Descargar",
            igual que el resto de los botones de la página. -->
       <div class="store-badges">
-        <a href="/ir/?ref=web-lanzamiento" class="store-badge-link">
+        <a href="/ir/?ref=web-lanzamiento" class="store-badge-link" data-clic="clic-descarga-apple">
           <img src="assets/app-store-badge.svg" alt="Descargar en la App Store" class="store-badge store-badge-apple">
           <span class="store-badge-accion">Descargar <span aria-hidden="true">→</span></span>
         </a>
-        <a href="/ir/?ref=web-lanzamiento" class="store-badge-link">
+        <a href="/ir/?ref=web-lanzamiento" class="store-badge-link" data-clic="clic-descarga-play">
           <img src="assets/google-play-badge.png" alt="Disponible en Google Play" class="store-badge store-badge-android">
           <span class="store-badge-accion">Descargar <span aria-hidden="true">→</span></span>
         </a>
@@ -896,7 +894,7 @@
   <video controls playsinline preload="none"></video>
 </dialog>
 <!-- ?v= : Cloudflare cachea este archivo 4 horas; subir el número al tocarlo. -->
-<script defer src="assets/portada.js?v=2"></script>
+<script defer src="assets/portada.js?v=3"></script>
 
 </body>
 </html>
