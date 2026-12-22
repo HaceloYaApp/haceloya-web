@@ -152,13 +152,43 @@
     // que entran tocan descargar— y mezclarla con "entró directo" perdería las
     // dos.
     if (directo) return;
-    document.querySelectorAll('.store-badge-link').forEach(function (a) {
+    // `[data-descarga]`: los botones de cada rol (22/12/2026) van a /ir/ igual
+    // que los badges, así que arrastran el mismo ref.
+    document.querySelectorAll('.store-badge-link, [data-descarga]').forEach(function (a) {
       a.href = '/ir/?ref=' + encodeURIComponent(ref) + '&contado=1';
     });
   }
 
+  // EL VIDEO DE CADA ROL, EN UNA VENTANA (22/12/2026).
+  //
+  // El link es un <a> de verdad (href al .mp4): si este archivo no carga o el
+  // navegador no sabe de <dialog>, el toque abre el video solo y no se pierde.
+  // Al cerrar se pausa y se le saca el archivo: si no, sigue sonando detrás.
+  function enchufarVideos() {
+    var modal = document.getElementById('modalVideo');
+    if (!modal || typeof modal.showModal !== 'function') return;
+    var video = modal.querySelector('video');
+    function cerrar() {
+      video.pause(); video.removeAttribute('src'); video.load();
+      if (modal.open) modal.close();
+    }
+    document.querySelectorAll('[data-video]').forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        video.src = a.getAttribute('data-video');
+        modal.showModal();
+        var p = video.play(); if (p && p.catch) p.catch(function () { /* sin autoplay: queda el botón */ });
+      });
+    });
+    modal.querySelector('.modal-cerrar').addEventListener('click', cerrar);
+    // Tocar afuera del video cierra; Esc lo cierra el navegador y avisa con `close`.
+    modal.addEventListener('click', function (e) { if (e.target === modal) cerrar(); });
+    modal.addEventListener('close', function () { video.pause(); video.removeAttribute('src'); video.load(); });
+  }
+
   function enchufar() {
     medirOrigen();
+    enchufarVideos();
 
     document.querySelectorAll('.menu-toggle').forEach(function (b) {
       b.addEventListener('click', toggleMobileMenu);

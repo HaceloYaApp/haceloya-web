@@ -233,6 +233,27 @@
     .como-dos-lados{grid-template-columns:1fr; gap:40px;}
   }
 
+  /* ---------- el botón y el video de cada rol (22/12/2026) ---------- */
+  .rol-cta{display:flex; flex-direction:column; align-items:flex-start; gap:14px; margin-top:6px;}
+  .btn-rol{font-size:16px; padding:14px 22px;}
+  .link-video{
+    display:inline-flex; align-items:center; gap:8px;
+    color:var(--blue); font-weight:700; font-size:15px; text-decoration:underline; text-underline-offset:3px;
+  }
+  .link-video[hidden]{display:none;}
+  .ic-video{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; flex:none;}
+  .modal-video{
+    border:3px solid var(--ink); border-radius:16px; padding:0; background:#000;
+    max-width:min(92vw,480px); width:auto; box-shadow:8px 8px 0 var(--yellow);
+  }
+  .modal-video::backdrop{background:rgba(20,20,15,.75);}
+  .modal-video video{display:block; max-height:84vh; max-width:100%; width:auto; height:auto;}
+  .modal-cerrar{
+    position:absolute; top:8px; right:8px; z-index:2; width:40px; height:40px;
+    border-radius:50%; border:2px solid var(--ink); background:var(--yellow);
+    font-size:22px; font-weight:800; line-height:1; cursor:pointer;
+  }
+
   /* ---------- oficios ---------- */
   .oficios-stats{display:flex; flex-wrap:wrap; justify-content:center; gap:20px;}
   .stat-card{
@@ -247,6 +268,9 @@
   .oficios-more{
     text-align:center; margin-top:28px; color:var(--muted); font-size:14.5px; font-weight:600;
   }
+  .oficios-texto{max-width:64ch; margin:28px auto 0; text-align:center;}
+  .oficios-texto p{color:var(--muted); font-size:16.5px; margin:0 0 12px;}
+  .oficios-texto p.fuerte{color:var(--ink); font-weight:700;}
 
   /* ---------- seguridad ---------- */
   .safety{background:var(--ink); color:#fff;}
@@ -298,8 +322,18 @@
   .launch-banner p{color:#c9c9bd; font-size:16.5px; margin-top:12px;}
   .store-badges{display:flex; justify-content:center; align-items:center; gap:18px; margin-top:28px; flex-wrap:wrap;}
   .store-badge{height:54px; width:auto; display:block;}
-  .store-badge-link{display:block; border-radius:10px; transition:transform .12s ease;}
-  .store-badge-link:hover{transform:translateY(-2px);}
+  .store-badge-link{
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+    background:#fff; border:2.5px solid #fff; border-radius:14px; padding:14px 18px 12px;
+    text-decoration:none; box-shadow:5px 5px 0 var(--yellow);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .store-badge-link:hover{transform:translate(-1px,-2px); box-shadow:6px 7px 0 var(--yellow);}
+  .store-badge-link:active{transform:translate(3px,3px); box-shadow:2px 2px 0 var(--yellow);}
+  .store-badge-accion{
+    font-weight:800; font-size:15px; color:var(--ink); background:var(--yellow);
+    border:2px solid var(--ink); border-radius:999px; padding:6px 16px; line-height:1;
+  }
   .store-badge-link:focus-visible{outline:3px solid var(--yellow); outline-offset:4px;}
   .btn-android-aviso{
     display:inline-flex; align-items:center; gap:9px;
@@ -432,11 +466,14 @@
 <main id="top">
 
   <section class="hero container">
-    <div>
+    <!-- SÓLO EL TÍTULO (22/12/2026, pedido suyo). El texto que estaba abajo
+         ("Conectamos a personas…" y "¿No necesitás una reparación?…") bajó a
+         la sección de oficios, después de "Y muchos más". El título queda
+         centrado a la altura de la imagen: `.hero` ya tiene align-items:center
+         y la columna ahora es sólo esto. -->
+    <div class="hero-texto">
       <span class="eyebrow">🚧 Hecho en Argentina</span>
       <h1>Y hoy, ¿qué querés hacer?<br>Lo que necesites, <mark>Hacelo Ya!</mark></h1>
-      <p class="lead">Conectamos a personas que necesitan un servicio, una actividad o un turno con profesionales, personas calificadas, o simplemente con alguien que sepa hacer arreglos y trabajos menores. Elegí el presupuesto que más se adapte a vos: filtrá por cercanía, precio, nivel de conocimiento, reputación, cantidad de trabajos realizados, certificaciones y más.</p>
-      <p class="lead" style="margin-top:-14px; font-weight:700; color:var(--ink);">¿No necesitás una reparación? También podés pedir una consulta o una recomendación.</p>
     </div>
     <div class="hero-art">
       <div class="frame">
@@ -474,7 +511,7 @@
            los dos lados eran h3 hermanos sin nada que los agrupara. -->
       <div class="como-dos-lados">
         <div class="how-panel" id="panel-particular">
-          <h3>Busco un servicio</h3>
+          <h3>Rol Busco</h3>
           <img src="assets/particulares-plomeria.webp" alt="Persona mostrando el logo H de Hacelo Ya en el celular, con una canilla goteando de fondo">
           <ol class="steps">
             <li>
@@ -499,10 +536,23 @@
               </div>
             </li>
           </ol>
+          <!-- EL BOTÓN DE CADA ROL (22/12/2026). Uno por columna y no uno para
+               los dos: en el teléfono las columnas se apilan, y un botón único
+               al final quedaría lejos de "Busco" y sin decirle nada a ninguno.
+               Va a /ir/, como los badges, y lleva `data-descarga` para que
+               portada.js le arrastre el mismo ref que a ellos. -->
+          <div class="rol-cta">
+            <a href="/ir/?ref=web-lanzamiento" class="btn btn-yellow btn-rol" data-descarga>Empezá a buscar <span aria-hidden="true">→</span></a>
+            <!-- EL VIDEO DE CADA ROL: se abre en una ventana encima de la
+                 página (portada.js). Queda oculto con `hidden` hasta que el
+                 archivo exista en assets/video-busco.mp4: sin él, el link abría una ventana
+                 vacía. Cuando esté, se borra el `hidden` y listo. -->
+            <a href="assets/video-busco.mp4" class="link-video" data-video="assets/video-busco.mp4" hidden><svg class="ic-video" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-3.5v11L16 14z"/></svg>Mirá el video: cómo funciona el rol Busco</a>
+          </div>
         </div>
 
         <div class="how-panel" id="panel-profesional">
-          <h3>Ofrezco un servicio</h3>
+          <h3>Rol Ofrezco</h3>
           <img src="assets/profesionales-plomero.webp" alt="Plomero profesional arreglando una canilla en una cocina">
           <ol class="steps">
             <li>
@@ -537,6 +587,19 @@
               </div>
             </li>
           </ol>
+          <!-- EL BOTÓN DE CADA ROL (22/12/2026). Uno por columna y no uno para
+               los dos: en el teléfono las columnas se apilan, y un botón único
+               al final quedaría lejos de "Busco" y sin decirle nada a ninguno.
+               Va a /ir/, como los badges, y lleva `data-descarga` para que
+               portada.js le arrastre el mismo ref que a ellos. -->
+          <div class="rol-cta">
+            <a href="/ir/?ref=web-lanzamiento" class="btn btn-yellow btn-rol" data-descarga>Ofrecé tus servicios <span aria-hidden="true">→</span></a>
+            <!-- EL VIDEO DE CADA ROL: se abre en una ventana encima de la
+                 página (portada.js). Queda oculto con `hidden` hasta que el
+                 archivo exista en assets/video-ofrezco.mp4: sin él, el link abría una ventana
+                 vacía. Cuando esté, se borra el `hidden` y listo. -->
+            <a href="assets/video-ofrezco.mp4" class="link-video" data-video="assets/video-ofrezco.mp4" hidden><svg class="ic-video" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-3.5v11L16 14z"/></svg>Mirá el video: cómo funciona el rol Ofrezco</a>
+          </div>
         </div>
       </div>
     </div>
@@ -588,6 +651,10 @@
       </div>
 
       <p class="oficios-more">Y muchos más — el catálogo sigue creciendo con cada nueva solicitud.</p>
+      <div class="oficios-texto">
+        <p>Conectamos a personas que necesitan un servicio, una actividad o un turno con profesionales, personas calificadas, o simplemente con alguien que sepa hacer arreglos y trabajos menores. Elegí el presupuesto que más se adapte a vos: filtrá por cercanía, precio, nivel de conocimiento, reputación, cantidad de trabajos realizados, certificaciones y más.</p>
+        <p class="fuerte">¿No necesitás una reparación? También podés pedir una consulta o una recomendación.</p>
+      </div>
     </div>
   </section>
 
@@ -704,12 +771,18 @@
            Los dos badges van a /ir/, que no es un destino cualquiera: es el
            router de tiendas, su única función es mandar a cada teléfono a la
            ficha que le corresponde. Así el click queda contado por canal. -->
+      <!-- QUE SE VEA QUE SE TOCAN (22/12/2026, pedido suyo: "no parece, sólo
+           parece que anuncia que están en esas plataformas"). Cada badge va
+           ahora dentro de un botón con borde, sombra y la palabra "Descargar",
+           igual que el resto de los botones de la página. -->
       <div class="store-badges">
         <a href="/ir/?ref=web-lanzamiento" class="store-badge-link">
           <img src="assets/app-store-badge.svg" alt="Descargar en la App Store" class="store-badge store-badge-apple">
+          <span class="store-badge-accion">Descargar <span aria-hidden="true">→</span></span>
         </a>
         <a href="/ir/?ref=web-lanzamiento" class="store-badge-link">
           <img src="assets/google-play-badge.png" alt="Disponible en Google Play" class="store-badge store-badge-android">
+          <span class="store-badge-accion">Descargar <span aria-hidden="true">→</span></span>
         </a>
       </div>
     </div>
@@ -815,7 +888,15 @@
 </footer>
 
 
-<script defer src="assets/portada.js"></script>
+<!-- La ventana del video (22/12/2026). Una sola para los dos roles: portada.js
+     le pone el archivo que corresponde al abrirla y lo saca al cerrarla, así
+     el video no sigue bajando ni sonando de fondo. -->
+<dialog class="modal-video" id="modalVideo" aria-label="Video">
+  <button type="button" class="modal-cerrar" aria-label="Cerrar">×</button>
+  <video controls playsinline preload="none"></video>
+</dialog>
+<!-- ?v= : Cloudflare cachea este archivo 4 horas; subir el número al tocarlo. -->
+<script defer src="assets/portada.js?v=2"></script>
 
 </body>
 </html>
