@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
+import { textoDeColaCortada } from '../utils/colaCortada';
 
 // LA COLA DE APELACIONES, QUE EN LA WEB NO EXISTÍA (09/09/2026).
 //
@@ -63,6 +64,8 @@ const fecha = (v: Apelacion['createdAt']) => {
 
 export default function ApelacionesPanel() {
   const [items, setItems] = useState<Apelacion[] | null>(null);
+  // Lo que el backend avisa cuando la página se llenó. Ver utils/colaCortada.ts.
+  const [cortada, setCortada] = useState('');
   const [error, setError] = useState('');
   const [notas, setNotas] = useState<Record<string, string>>({});
   const [resolviendo, setResolviendo] = useState<string | null>(null);
@@ -72,6 +75,7 @@ export default function ApelacionesPanel() {
     try {
       const r: any = await httpsCallable(functions, 'listarApelaciones')({ soloAbiertas: true });
       setItems((r?.data?.apelaciones || []) as Apelacion[]);
+      setCortada(textoDeColaCortada(r?.data?.hayMas, r?.data?.porPagina, 'apelaciones'));
     } catch (e) {
       setError(mensajeDeError(e, 'No pudimos leer las apelaciones.'));
       setItems([]);
@@ -169,6 +173,7 @@ export default function ApelacionesPanel() {
       )}
 
       {!!error && <p className="admin-error-inline">{error}</p>}
+      {!!cortada && <p className="admin-warn">{cortada}</p>}
       <button type="button" className="btn btn-outline" onClick={cargar} style={{ marginTop: 12 }}>
         Actualizar
       </button>

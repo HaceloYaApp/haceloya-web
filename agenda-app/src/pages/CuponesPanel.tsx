@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
+import { textoDeListaVacia } from '../utils/listaQueFalla';
 import './LedgerPage.css';
 
 // CUPONES DE DESCUENTO (20/11/2026, pedido suyo).
@@ -293,7 +294,11 @@ export default function CuponesPanel() {
       {cargando && <p className="admin-sub">Cargando…</p>}
 
       {lista !== null && lista.length === 0 && !cargando && (
-        <p className="admin-sub">Todavía no hay ningún cupón.</p>
+        <p className="admin-sub">
+          {/* Un cupón que existe y no aparece acá se da por inexistente, y lo
+              que sigue es crear otro con el mismo código. */}
+          {textoDeListaVacia(!!error, 'Todavía no hay ningún cupón.', 'los cupones')}
+        </p>
       )}
 
       <ul className="admin-lista">

@@ -96,17 +96,54 @@ export function mensajeDeError(err: unknown, porDefecto: string): string {
 
   // CUANDO EL BACKEND EXPLICA, GANA EL BACKEND.
   //
-  // Con estos cuatro códigos el servidor tira un `HttpsError` con un motivo
-  // concreto y accionable. El texto genérico es peor: dice que algo falló y no
-  // dice qué. Con el resto es al revés, porque ahí el mensaje lo escribe el SDK
-  // y no le sirve a nadie.
-  const backendExplica = ['failed-precondition', 'already-exists', 'not-found', 'invalid-argument']
-    .some((c) => codigo.includes(c));
+  // Con estos códigos el servidor tira un `HttpsError` con un motivo concreto y
+  // accionable. El texto genérico es peor: dice que algo falló y no dice qué.
+  // Con el resto es al revés, porque ahí el mensaje lo escribe el SDK y no le
+  // sirve a nadie.
+  //
+  // LOS DOS QUE FALTABAN (22/12/2026). Esta lista tenía cuatro y la de la app
+  // (src/utils/firebaseErrors.ts) cinco. Los dos que no estaban son justo los
+  // que más explican en el panel:
+  //
+  //   `resource-exhausted` — es el arreglo que la app ya hizo y que nunca
+  //     cruzó: todos los frenos contestaban "Demasiados intentos en poco
+  //     tiempo", así que parecía que la app te frenaba al azar cuando en
+  //     realidad el servidor decía cuál era el freno y cuánto esperar.
+  //
+  //   `permission-denied` — `adminGuard.ts` se toma el trabajo de distinguir
+  //     "no tenés ningún acceso" de "tu acceso no incluye la facturación", y el
+  //     genérico borraba la diferencia. Peor todavía en la exportación diaria:
+  //     agregar un mail fuera de la lista blanca contesta "Estas casillas no
+  //     están autorizadas, agregarlas requiere un cambio de código" y la
+  //     pantalla mostraba "actualizá la página y probá de nuevo", que manda a
+  //     hacer exactamente lo que no sirve.
+  // SÓLO SI VIENE DE UN CALLABLE, Y ESTO NO ES UN DETALLE.
+  //
+  // `FunctionsError` arma su código como `functions/<code>` (ver
+  // @firebase/functions, FUNCTIONS_TYPE); Firestore usa el MISMO juego de
+  // códigos pero pelados — `permission-denied`, `failed-precondition`,
+  // `not-found`— con mensajes del SDK en inglés ("Missing or insufficient
+  // permissions.").
+  //
+  // Sin este corte, agregar `permission-denied` a la lista de abajo haría que
+  // una regla de Firestore que rechaza muestre el inglés del SDK en vez del
+  // castellano de POR_CODIGO. O sea: arreglar los mensajes de los callables
+  // rompiendo los de las lecturas directas.
+  const deUnCallable = codigo.startsWith('functions/');
+  const backendExplica = deUnCallable && [
+    'failed-precondition', 'already-exists', 'not-found', 'invalid-argument',
+    'resource-exhausted', 'permission-denied',
+  ].some((c) => codigo.endsWith(c));
   if (backendExplica && loEscribimosNosotros(msg)) return msg;
 
   if (codigo in POR_CODIGO) return POR_CODIGO[codigo];
   // El SDK de funciones prefija con `functions/`. Si llegara un código pelado,
   // se prueba también con el prefijo.
   if (`functions/${codigo}` in POR_CODIGO) return POR_CODIGO[`functions/${codigo}`];
-  return porDefecto;
+  // ÚLTIMO RECURSO: el mensaje del callable, si lo escribimos nosotros.
+  //
+  // También estaba sólo en la app. Un `HttpsError` con un código que esta lista
+  // no conoce —`aborted`, `data-loss`, o uno nuevo— traía su motivo en
+  // castellano y acá se tiraba a la basura para mostrar el texto por defecto.
+  return deUnCallable && loEscribimosNosotros(msg) ? msg : porDefecto;
 }

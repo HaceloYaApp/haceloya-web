@@ -3,6 +3,7 @@ import { httpsCallable } from 'firebase/functions';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { functions, db } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
+import { textoDeColaCortada } from '../utils/colaCortada';
 import { textoDeListaVacia } from '../utils/listaQueFalla';
 
 // LA COLA DE ARREPENTIMIENTOS (09/09/2026).
@@ -41,6 +42,8 @@ const fecha = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString('es-A
 
 export default function ArrepentimientosPanel() {
   const [items, setItems] = useState<Solicitud[] | null>(null);
+  // Ver utils/colaCortada.ts: acá corren los dos relojes de la ley 24.240.
+  const [cortada, setCortada] = useState('');
   const [cerrados, setCerrados] = useState(false);
   const [error, setError] = useState('');
   const [notas, setNotas] = useState<Record<string, string>>({});
@@ -53,6 +56,7 @@ export default function ArrepentimientosPanel() {
     try {
       const r: any = await httpsCallable(functions, 'listarArrepentimientos')({ soloAbiertos: !cerrados });
       setItems((r?.data?.arrepentimientos || []) as Solicitud[]);
+      setCortada(textoDeColaCortada(r?.data?.hayMas, r?.data?.porPagina, 'solicitudes'));
     } catch (e) {
       setError(mensajeDeError(e, 'No pudimos leer las solicitudes.'));
       setItems([]);
@@ -227,6 +231,7 @@ export default function ArrepentimientosPanel() {
       )}
 
       {!!error && <p className="admin-error-inline">{error}</p>}
+      {!!cortada && <p className="admin-warn">{cortada}</p>}
     </section>
   );
 }

@@ -3,6 +3,8 @@ import { httpsCallable } from 'firebase/functions';
 import { collection, onSnapshot, orderBy, query, limit as fsLimit } from 'firebase/firestore';
 import { db, functions } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
+import { textoDeColaCortada } from '../utils/colaCortada';
+import { textoDeListaVacia } from '../utils/listaQueFalla';
 
 // LOS RECLAMOS, QUE NO SE PODÍAN LISTAR EN NINGÚN LADO.
 //
@@ -54,6 +56,8 @@ const SECCION_LEGIBLE: Record<string, string> = {
 export default function ReclamosPanel() {
   const [estado, setEstado] = useState<'abierto' | 'resuelto'>('abierto');
   const [items, setItems] = useState<Reclamo[] | null>(null);
+  // Ver utils/colaCortada.ts.
+  const [cortada, setCortada] = useState('');
   const [error, setError] = useState('');
   const [abierto, setAbierto] = useState<Reclamo | null>(null);
   // Reabrir uno cerrado (09/09/2026). El motivo es obligatorio: las dos partes
@@ -84,6 +88,7 @@ export default function ReclamosPanel() {
     try {
       const r: any = await httpsCallable(functions, 'listarReclamos')({ estado: cual });
       setItems(r?.data?.items || []);
+      setCortada(textoDeColaCortada(r?.data?.hayMas, r?.data?.porPagina, 'reclamos'));
     } catch (e) {
       setError(mensajeDeError(e, 'No pudimos cargar los reclamos.'));
       setItems([]);
@@ -117,11 +122,19 @@ export default function ReclamosPanel() {
       </div>
 
       {!!error && <p className="admin-error-inline">{error}</p>}
+      {!!cortada && <p className="admin-warn">{cortada}</p>}
       {items === null ? (
         <p className="admin-loading">Cargando...</p>
       ) : items.length === 0 ? (
         <p className="admin-sub">
-          {estado === 'abierto' ? 'No hay reclamos esperando.' : 'Todavía no se resolvió ninguno.'}
+          {/* "No hay reclamos esperando" es una AFIRMACIÓN, y si la lectura
+              falló no la podemos hacer: del otro lado puede haber alguien con
+              plata de por medio esperando un fallo. Ver utils/listaQueFalla.ts. */}
+          {textoDeListaVacia(
+            !!error,
+            estado === 'abierto' ? 'No hay reclamos esperando.' : 'Todavía no se resolvió ninguno.',
+            'los reclamos',
+          )}
         </p>
       ) : (
         items.map((r) => (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
+import { textoDeListaVacia } from '../utils/listaQueFalla';
 import { SECCIONES_DEL_CATALOGO } from '../utils/seccionesDelCatalogo';
 import './LedgerPage.css';
 
@@ -299,7 +300,11 @@ export default function AltaDeSeccionesPanel() {
 
       {ambito === 'market' ? (
         categorias === null ? <p className="admin-loading">Cargando…</p>
-          : categorias.length === 0 ? <p className="admin-sub">Nadie creó ninguna categoría todavía.</p>
+          : categorias.length === 0 ? (
+            <p className="admin-sub">
+              {textoDeListaVacia(!!error, 'Nadie creó ninguna categoría todavía.', 'las categorías')}
+            </p>
+          )
             : (
               <>
                 <p className="admin-sub">
@@ -346,7 +351,11 @@ export default function AltaDeSeccionesPanel() {
               </>
             )
       ) : items === null ? <p className="admin-loading">Cargando…</p>
-        : items.length === 0 ? <p className="admin-sub">No hay nada pendiente acá.</p>
+        : items.length === 0 ? (
+          <p className="admin-sub">
+            {textoDeListaVacia(!!error, 'No hay nada pendiente acá.', 'las solicitudes')}
+          </p>
+        )
           : (
             <ul className="admin-lista">
               {items.map((s) => (

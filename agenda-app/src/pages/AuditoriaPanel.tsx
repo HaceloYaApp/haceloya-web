@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
+import { textoDeColaCortada } from '../utils/colaCortada';
 import { textoDeListaVacia } from '../utils/listaQueFalla';
 
 // QUIÉN MIRÓ LOS DATOS DE QUIÉN.
@@ -62,6 +63,10 @@ function describir(a: Asiento, nombres: Record<string, string>): string {
 
 export default function AuditoriaPanel() {
   const [items, setItems] = useState<Asiento[] | null>(null);
+  // Ver utils/colaCortada.ts. Acá importa distinto que en una cola: esto es
+  // el registro que la política de privacidad promete, y mostrar los últimos
+  // 60 como si fueran todos es decir que nadie más miró esa cuenta.
+  const [cortada, setCortada] = useState('');
   const [nombres, setNombres] = useState<Record<string, string>>({});
   const [filtro, setFiltro] = useState('');
   const [error, setError] = useState('');
@@ -73,6 +78,7 @@ export default function AuditoriaPanel() {
       const r: any = await httpsCallable(functions, 'listarAuditoria')(sobreUid ? { sobreUid } : {});
       setItems(r?.data?.items || []);
       setNombres(r?.data?.nombres || {});
+      setCortada(textoDeColaCortada(r?.data?.hayMas, r?.data?.porPagina, 'accesos'));
     } catch (e) {
       setError(mensajeDeError(e, 'No pudimos leer el registro de accesos.'));
       setItems([]);
@@ -111,6 +117,7 @@ export default function AuditoriaPanel() {
       {!!error && items !== null && items.length > 0 && (
         <p className="admin-error-inline">{error}</p>
       )}
+      {!!cortada && <p className="admin-warn">{cortada}</p>}
 
       {items === null ? (
         <p className="admin-loading">Cargando...</p>

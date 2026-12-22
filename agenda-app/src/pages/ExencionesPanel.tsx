@@ -75,6 +75,19 @@ export default function ExencionesPanel() {
   useEffect(() => { void traer(); }, [traer]);
 
   const guardar = useCallback(async () => {
+    // CONFIRMAR, COMO EN TODO LO QUE REGALA PLATA (22/12/2026).
+    //
+    // Dar saldo, crear un cupón, aprobar un comprobante y dar acceso de
+    // administrador preguntan antes. Esto —decidir que una cuenta no paga
+    // comisión— no preguntaba nada: se tildaba una casilla y quedaba hecho.
+    // Y acá el error no se ve nunca, porque lo que produce es un cobro que NO
+    // ocurre: nadie reclama una comisión que no le cobraron.
+    const marcadas = SECCIONES.filter((x) => secciones[x.key]);
+    if (marcadas.length > 0 && !window.confirm(
+      `${email.trim().toLowerCase()} deja de pagar comisión en:\n\n`
+      + marcadas.map((x) => `· ${x.label} (hoy paga ${x.cobra})`).join('\n')
+      + '\n\nRige para las operaciones que cierren desde ahora. ¿Seguimos?',
+    )) return;
     setGuardando(true); setError(''); setAviso('');
     try {
       const r = await httpsCallable(functions, 'guardarExencion')({ email, secciones, nota });
@@ -92,6 +105,22 @@ export default function ExencionesPanel() {
   }, [email, secciones, nota, traer]);
 
   const verificar = useCallback(async () => {
+    // VERIFICAR A MANO ES SALTEARSE LA PRUEBA DE IDENTIDAD (22/12/2026).
+    //
+    // De todo el panel, es la acción con menos vuelta atrás: una vez que una
+    // cuenta figura con el documento verificado, publica, vende y da clases
+    // como cualquier otra, y nada en la app dice que ese escalón lo puso una
+    // persona y no el OCR. Preguntarlo es barato.
+    const pasos = [
+      mail && 'el mail', celular && 'el celular',
+      documento && 'el documento', cara && 'la cara',
+    ].filter(Boolean);
+    if (pasos.length > 0 && !window.confirm(
+      `Vas a dar por verificado a mano, para ${email.trim().toLowerCase()}:\n\n`
+      + pasos.map((p) => `· ${p}`).join('\n')
+      + '\n\nEs saltearse la prueba de identidad. Queda anotado con tu nombre'
+      + ' en el registro de moderación. ¿Seguimos?',
+    )) return;
     setVerificando(true); setError(''); setAviso('');
     try {
       const r = await httpsCallable(functions, 'verificarAMano')({
@@ -107,6 +136,7 @@ export default function ExencionesPanel() {
   }, [email, mail, celular, documento, cara, motivo]);
 
   const sacar = useCallback(async (m: string) => {
+    if (!window.confirm(`${m} vuelve a pagar comisión en todo. Lo ya devengado no cambia. ¿Seguimos?`)) return;
     setError(''); setAviso('');
     try {
       await httpsCallable(functions, 'sacarExencion')({ email: m });

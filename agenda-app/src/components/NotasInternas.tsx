@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
+import { textoDeListaVacia } from '../utils/listaQueFalla';
 
 // NOTAS INTERNAS DE UNA CUENTA (hallazgo 26 del 23/09/2026).
 //
@@ -81,7 +82,12 @@ export default function NotasInternas({ uid }: { uid: string }) {
       {notas === null ? (
         <p className="admin-sub">Cargando...</p>
       ) : notas.length === 0 ? (
-        <p className="admin-sub">Todavía no hay notas sobre esta cuenta.</p>
+        <p className="admin-sub">
+          {/* Una nota interna es lo que un moderador le deja al siguiente. Si
+              la lectura falla y acá dice "no hay notas", el siguiente decide
+              sin saber lo que el anterior ya averiguó. */}
+          {textoDeListaVacia(!!error, 'Todavía no hay notas sobre esta cuenta.', 'las notas')}
+        </p>
       ) : (
         <ul className="admin-lista">
           {notas.map((n) => (

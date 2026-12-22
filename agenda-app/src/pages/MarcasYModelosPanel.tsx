@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
+import { textoDeListaVacia } from '../utils/listaQueFalla';
+// La detección de repetidos vive en un módulo gemelo del de la app: las dos
+// pantallas tienen que marcar lo mismo. Ver utils/marcasRepetidas.ts.
+import { marcasSospechosas } from '../utils/marcasRepetidas';
 import './LedgerPage.css';
 
 // MARCA Y MODELO DEL MARKET (pedido suyo, 25/09/2026).
@@ -25,30 +29,6 @@ type Marca = {
   padre: string; creadaPor: string; createdAt: number;
 };
 
-/** Sin tildes ni mayúsculas: es como se detecta que dos son casi la misma. */
-const normal = (s: string) => s
-  .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-
-/** Distancia de edición, para marcar los sospechosos de estar repetidos. */
-function distancia(a: string, b: string): number {
-  if (a === b) return 0;
-  const m = a.length; const n = b.length;
-  if (Math.abs(m - n) > 2) return 9;
-  const fila = Array.from({ length: n + 1 }, (_, j) => j);
-  for (let i = 1; i <= m; i++) {
-    let previo = fila[0];
-    fila[0] = i;
-    for (let j = 1; j <= n; j++) {
-      const guardado = fila[j];
-      fila[j] = a[i - 1] === b[j - 1]
-        ? previo
-        : 1 + Math.min(previo, fila[j], fila[j - 1]);
-      previo = guardado;
-    }
-  }
-  return fila[n];
-}
-
 export default function MarcasYModelosPanel() {
   const [items, setItems] = useState<Marca[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,20 +51,7 @@ export default function MarcasYModelosPanel() {
 
   // Los que se parecen demasiado dentro del mismo rubro y el mismo padre.
   // Es lo que hace que un "Maquita" salte a la vista sin leer 300 nombres.
-  const sospechosos = useMemo(() => {
-    const marcados = new Set<string>();
-    const lista = items || [];
-    for (let i = 0; i < lista.length; i++) {
-      for (let j = i + 1; j < lista.length; j++) {
-        const a = lista[i]; const b = lista[j];
-        if (a.categoria !== b.categoria || a.padre !== b.padre) continue;
-        if (distancia(normal(a.titulo), normal(b.titulo)) <= 2) {
-          marcados.add(a.id); marcados.add(b.id);
-        }
-      }
-    }
-    return marcados;
-  }, [items]);
+  const sospechosos = useMemo(() => marcasSospechosas(items || []), [items]);
 
   const porRubro = useMemo(() => {
     const mapa = new Map<string, Marca[]>();
@@ -146,7 +113,11 @@ export default function MarcasYModelosPanel() {
       {error && <p className="admin-error-inline">{error}</p>}
 
       {items === null ? <p className="admin-loading">Cargando…</p>
-        : items.length === 0 ? <p className="admin-sub">Todavía no hay ninguna marca cargada.</p>
+        : items.length === 0 ? (
+          <p className="admin-sub">
+            {textoDeListaVacia(!!error, 'Todavía no hay ninguna marca cargada.', 'las marcas')}
+          </p>
+        )
           : porRubro.map(([rubro, lista]) => (
             <div key={rubro} style={{ marginTop: 16 }}>
               <h3>{rubro}</h3>

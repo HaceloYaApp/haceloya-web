@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
+import { textoDeListaVacia } from '../utils/listaQueFalla';
+import { textoDeColaCortada } from '../utils/colaCortada';
 import AltaDeSeccionesPanel from './AltaDeSeccionesPanel';
 import MarcasYModelosPanel from './MarcasYModelosPanel';
 import ReclamosPanel from './ReclamosPanel';
@@ -29,17 +31,39 @@ import type { PermisosDeAdmin } from '../utils/permisosDeAdmin';
 
 type Solapa = 'pagos' | 'reclamos' | 'denuncias' | 'apelaciones' | 'arrepentimientos' | 'bloqueados' | 'auditoria' | 'alta_secciones' | 'marcas';
 
+// EL GLOBO SE LEE CON OTRA CLAVE, Y POR ESO NO APARECÍA (22/12/2026).
+//
+// `contadoresDelDia` devuelve los pendientes con las claves del backend, que
+// no son las de estas solapas: los reclamos abiertos vienen como
+// `reclamos_abiertos` y acá la solapa se llama `reclamos`. El globo se leía
+// con `pendientes[s.key]`, o sea `pendientes['reclamos']`, que nunca existe:
+// el chip de Reclamos JAMÁS mostró un número, hubiera uno esperando o cien.
+//
+// En el celular no pasaba porque allá la pestaña se llama igual que la clave
+// del backend, y además hay una traducción explícita para las que no
+// (`src/utils/gruposDelPanel.ts`, TRADUCCION_WEB_A_APP).
+//
+// Se arregla nombrando el contador aparte de la solapa en vez de dar por
+// sentado que coinciden. `contador` sólo se escribe donde difieren.
+type DefSolapa = {
+  key: Solapa;
+  label: string;
+  puede: (p: PermisosDeAdmin) => boolean;
+  /** La clave con la que `contadoresDelDia` manda el pendiente de esta solapa. */
+  contador?: string;
+};
+
 // CADA SOLAPA CUELGA DE SU PERMISO (09/09/2026), igual que en la app.
 //
 // "Pagos por aprobar" es la excepción: aprobar un comprobante acredita plata,
 // así que es del permiso de la plata (`resumen`), no del de moderación. Las
 // otras cinco son trabajo de moderación y no muestran un peso.
-const SOLAPAS: Array<{ key: Solapa; label: string; puede: (p: PermisosDeAdmin) => boolean }> = [
+const SOLAPAS: DefSolapa[] = [
   { key: 'pagos', label: 'Pagos por aprobar', puede: (p) => p.resumen },
   // Los reclamos entre dos partes de una operación. Son otra cosa que las
   // denuncias: acá hay plata o una entrega de por medio y alguien tiene que
   // fallar a favor de uno de los dos.
-  { key: 'reclamos', label: 'Reclamos', puede: (p) => p.moderacion },
+  { key: 'reclamos', label: 'Reclamos', puede: (p) => p.moderacion, contador: 'reclamos_abiertos' },
   { key: 'denuncias', label: 'Denuncias', puede: (p) => p.moderacion },
   // Estrellas automáticas que alguien discute. Va al lado de Denuncias porque
   // es la misma tarea —decidir sobre una sanción—, igual que en la app.
@@ -120,9 +144,9 @@ export default function ModeracionPage(
             {s.label}
             {/* Sólo cuando hay algo: un cero con globo se lee como "hay uno"
                 de reojo, que es lo que un globo no puede hacer. */}
-            {!!pendientes[s.key] && (
+            {!!pendientes[s.contador || s.key] && (
               <span className="admin-globo">
-                {(pendientes[s.key] as number) > 99 ? '99+' : pendientes[s.key]}
+                {(pendientes[s.contador || s.key] as number) > 99 ? '99+' : pendientes[s.contador || s.key]}
               </span>
             )}
           </button>
@@ -198,7 +222,11 @@ function PagosPorAprobar() {
       <h2>Pagos por aprobar ({items.length})</h2>
       {!!error && <p className="admin-error-inline">{error}</p>}
       {items.length === 0 ? (
-        <p className="admin-sub">No hay comprobantes esperando revisión.</p>
+        <p className="admin-sub">
+          {/* Un comprobante que existe y no aparece acá deja una cuenta
+              bloqueada esperando del otro lado. Ver utils/listaQueFalla.ts. */}
+          {textoDeListaVacia(!!error, 'No hay comprobantes esperando revisión.', 'la cola de pagos')}
+        </p>
       ) : (
         items.map((p) => (
           <div key={p.id} className="admin-caso">
@@ -274,6 +302,9 @@ function Denuncias() {
   const [estado, setEstado] = useState('abierta');
   const [items, setItems] = useState<DenunciaItem[] | null>(null);
   const [error, setError] = useState('');
+  // Ver utils/colaCortada.ts: el globo de la solapa cuenta sin tope y esta
+  // lista trae una página, así que podían decir dos números distintos.
+  const [cortada, setCortada] = useState('');
   const [trabajando, setTrabajando] = useState<string | null>(null);
   // EL BUSCADOR DE CUENTAS, QUE ACÁ NO ESTABA (09/09/2026). La app lo tiene
   // arriba de esta misma cola, y por un motivo: la mitad de las veces se llega
@@ -288,6 +319,7 @@ function Denuncias() {
     try {
       const r: any = await httpsCallable(functions, 'listarDenuncias')({ estado: cual });
       setItems(r?.data?.items || []);
+      setCortada(textoDeColaCortada(r?.data?.hayMas, r?.data?.porPagina, 'denuncias'));
     } catch (e) {
       setError(mensajeDeError(e, 'No pudimos cargar las denuncias.'));
       setItems([]);
@@ -357,7 +389,9 @@ function Denuncias() {
       </div>
       {cuentas !== null && (
         cuentas.length === 0 ? (
-          <p className="admin-sub">No encontramos ninguna cuenta con eso.</p>
+          <p className="admin-sub">
+            {textoDeListaVacia(!!error, 'No encontramos ninguna cuenta con eso.', 'las cuentas')}
+          </p>
         ) : (
           <ul className="admin-lista">
             {cuentas.map((c) => (
@@ -393,10 +427,13 @@ function Denuncias() {
       </div>
 
       {!!error && <p className="admin-error-inline">{error}</p>}
+      {!!cortada && <p className="admin-warn">{cortada}</p>}
       {items === null ? (
         <p className="admin-loading">Cargando...</p>
       ) : items.length === 0 ? (
-        <p className="admin-sub">No hay denuncias en este estado.</p>
+        <p className="admin-sub">
+          {textoDeListaVacia(!!error, 'No hay denuncias en este estado.', 'las denuncias')}
+        </p>
       ) : (
         items.map((d) => (
           <div key={d.id} className="admin-caso">
@@ -537,7 +574,9 @@ function Bloqueados() {
       {items === null ? (
         <p className="admin-loading">Cargando...</p>
       ) : items.length === 0 ? (
-        <p className="admin-sub">No hay cuentas en este filtro.</p>
+        <p className="admin-sub">
+          {textoDeListaVacia(!!error, 'No hay cuentas en este filtro.', 'los bloqueados')}
+        </p>
       ) : (
         items.map((c) => (
           <div key={c.uid} className="admin-caso">
