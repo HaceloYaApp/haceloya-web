@@ -169,10 +169,13 @@
   // lleva a /ir/, que manda el iPhone a la App Store y el Android a Play.
   //
   // sendBeacon porque el toque casi siempre se va de la página enseguida.
-  function avisarClic(pieza) {
+  // `extra` es opcional y hoy lo usa el cierre del video: `{ seg, pct }`.
+  function avisarClic(pieza, extra) {
     if (!pieza || esDeLaCasa()) return;
     try {
       var u = AVISAR + '?ref=' + encodeURIComponent(pieza) + '&so=' + sistema() + '&de=clic';
+      if (extra && extra.seg != null) u += '&seg=' + encodeURIComponent(extra.seg);
+      if (extra && extra.pct != null) u += '&pct=' + encodeURIComponent(extra.pct);
       if (navigator.sendBeacon) { navigator.sendBeacon(u); }
       else { fetch(u, { method: 'POST', mode: 'no-cors', keepalive: true }); }
     } catch (e) { /* que falle la estadística no puede frenar el toque */ }
@@ -194,8 +197,44 @@
     var video = modal.querySelector('video');
     // Qué avisar si lo ve hasta el final: lo pone el link que lo abrió.
     var alTerminar = '';
-    video.addEventListener('ended', function () { avisarClic(alTerminar); alTerminar = ''; });
+
+    // CUÁNTO MIRÓ EL QUE NO LO TERMINÓ (22/12/2026, pedido suyo).
+    //
+    // Se anota el máximo que alcanzó y no `currentTime` al cerrar, por dos
+    // motivos: si alguien vuelve para atrás a ver algo de nuevo, miró hasta
+    // donde llegó; y `cerrar()` le saca el archivo al <video>, que pone
+    // currentTime en cero antes de que podamos leerlo.
+    var alCerrar = '';
+    var masLejos = 0;
+    var duracion = 0;
+    var yaAvisado = false;
+    video.addEventListener('timeupdate', function () {
+      if (video.currentTime > masLejos) masLejos = video.currentTime;
+      if (video.duration && isFinite(video.duration)) duracion = video.duration;
+    });
+
+    // UN SOLO aviso de tiempo por video abierto, salga por donde salga: el
+    // botón, el clic afuera, Esc, o irse de la página con el video abierto.
+    function avisarTiempo() {
+      if (yaAvisado || !alCerrar || masLejos < 1) { return; }
+      yaAvisado = true;
+      avisarClic(alCerrar, {
+        seg: Math.round(masLejos),
+        pct: duracion ? Math.min(100, Math.round((masLejos / duracion) * 100)) : null,
+      });
+    }
+
+    video.addEventListener('ended', function () {
+      // El máximo se congela acá: `ended` no siempre deja currentTime en el
+      // final exacto, y lo que interesa es que lo vio entero.
+      if (video.duration && isFinite(video.duration)) {
+        masLejos = video.duration; duracion = video.duration;
+      }
+      avisarClic(alTerminar); alTerminar = '';
+    });
+
     function cerrar() {
+      avisarTiempo();
       video.pause(); video.removeAttribute('src'); video.load();
       if (modal.open) modal.close();
     }
@@ -204,6 +243,8 @@
         e.preventDefault();
         video.src = a.getAttribute('data-video');
         alTerminar = a.getAttribute('data-fin') || '';
+        alCerrar = a.getAttribute('data-tiempo') || '';
+        masLejos = 0; duracion = 0; yaAvisado = false;
         modal.showModal();
         var p = video.play(); if (p && p.catch) p.catch(function () { /* sin autoplay: queda el botón */ });
       });
@@ -211,7 +252,13 @@
     modal.querySelector('.modal-cerrar').addEventListener('click', cerrar);
     // Tocar afuera del video cierra; Esc lo cierra el navegador y avisa con `close`.
     modal.addEventListener('click', function (e) { if (e.target === modal) cerrar(); });
-    modal.addEventListener('close', function () { video.pause(); video.removeAttribute('src'); video.load(); });
+    modal.addEventListener('close', function () {
+      avisarTiempo();
+      video.pause(); video.removeAttribute('src'); video.load();
+    });
+    // Irse de la página con el video abierto también cuenta: es el caso más
+    // común del que lo deja por la mitad, y sin esto no se mediría nunca.
+    window.addEventListener('pagehide', avisarTiempo);
   }
 
   function enchufar() {

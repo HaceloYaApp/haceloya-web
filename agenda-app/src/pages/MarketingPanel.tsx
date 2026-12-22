@@ -66,6 +66,15 @@ type Datos = {
   // explica por qué: los links de la campaña los genera la rueda con un número
   // de mensaje adentro, y copiar el genérico rompería Difusión.
   grupos: Array<{ titulo: string; canales: string[]; link?: boolean }>;
+  // CUÁNTO MIRAN CADA VIDEO (22/12/2026). Viene por canal, sólo para los
+  // `tiempo-video-*`. Ver resumirTiempos en functions/src/marketing.ts.
+  tiempos?: Record<string, {
+    n: number; segundos: number; promedio: number; mediana: number;
+    masCorto: number; masLargo: number;
+    tramos: { hasta25: number; hasta50: number; hasta75: number; hasta100: number; sinDato: number };
+    muestra: Array<{ seg: number; pct: number | null; ms: number | null }>;
+  }>;
+  tiemposHistorico?: Record<string, { n?: number; segundos?: number }>;
   porHoraSinFranja: number[];
   franja: { desde: number; hasta: number } | null;
   locales: Array<{ local: string; total: number }>;
@@ -154,6 +163,85 @@ function cuando(ms: number | null): string {
     timeZone: z, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
   return `${dia} ${fecha} · ${hora}`;
+}
+
+/** Segundos como mm:ss, que es como se lee un tiempo de video. */
+const reloj = (seg: number) => {
+  const s = Math.max(0, Math.round(seg));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/**
+ * CUÁNTO MIRARON ESTE VIDEO (22/12/2026, pedido suyo).
+ *
+ * Va pegado a la pieza, en "Por pieza", porque la pregunta aparece ahí: al
+ * lado de "40 abrieron el video" uno quiere saber cuánto lo miraron.
+ *
+ * Se muestran promedio Y mediana a propósito. Con pocos datos, uno que deja el
+ * video abierto en otra pestaña corre el promedio y hace creer que lo miran
+ * entero; la mediana no se mueve por eso. Si están lejos una de otra, hubo un
+ * caso raro, y eso ya es información.
+ *
+ * Y abajo la muestra uno por uno: "promedio 0:12" son doce cierres de doce
+ * segundos o uno de dos y otro de veintidós, y eso cambia qué hacer con el
+ * video.
+ */
+function TiemposDelVideo({ t, historico }: {
+  t: NonNullable<Datos['tiempos']>[string];
+  historico?: { n?: number; segundos?: number };
+}) {
+  const [verMuestra, setVerMuestra] = useState(false);
+  if (!t || !t.n) return null;
+  const hn = Number(historico?.n || 0);
+  const hs = Number(historico?.segundos || 0);
+  const tramo = (n: number) => (t.n ? Math.round((n / t.n) * 100) : 0);
+  return (
+    <div className="admin-sub" style={{ marginTop: 4 }}>
+      <div>
+        <strong>{t.n}</strong> {t.n === 1 ? 'lo cerró' : 'lo cerraron'} ·
+        {' '}promedio <strong>{reloj(t.promedio)}</strong> ·
+        {' '}mediana <strong>{reloj(t.mediana)}</strong> ·
+        {' '}del más corto {reloj(t.masCorto)} al más largo {reloj(t.masLargo)}
+      </div>
+      {/* El embudo: en qué pedazo del video se van. Sale del porcentaje real
+          de cada cierre, no de avisos separados por tramo. */}
+      <div>
+        se fueron en el primer cuarto {t.tramos.hasta25} ({tramo(t.tramos.hasta25)} %) ·
+        {' '}antes de la mitad {t.tramos.hasta50} ({tramo(t.tramos.hasta50)} %) ·
+        {' '}pasando la mitad {t.tramos.hasta75} ({tramo(t.tramos.hasta75)} %) ·
+        {' '}casi entero o entero {t.tramos.hasta100} ({tramo(t.tramos.hasta100)} %)
+        {t.tramos.sinDato > 0 && ` · sin medir ${t.tramos.sinDato}`}
+      </div>
+      {hn > 0 && (
+        <div>
+          desde siempre: {hn} {hn === 1 ? 'cierre' : 'cierres'},
+          {' '}promedio {reloj(hs / hn)}
+        </div>
+      )}
+      <button
+        type="button"
+        className="btn btn-outline"
+        style={{ marginTop: 4, padding: '2px 8px', fontSize: 11 }}
+        onClick={() => setVerMuestra((v) => !v)}
+      >
+        {verMuestra ? 'Ocultar los tiempos' : `Ver los ${Math.min(t.n, t.muestra.length)} últimos tiempos`}
+      </button>
+      {verMuestra && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+          {t.muestra.map((m, i) => (
+            <span
+              key={`${m.ms || 0}-${i}`}
+              className="ledger-chip"
+              style={{ padding: '2px 8px', fontSize: 11 }}
+              title={m.ms ? new Date(m.ms).toLocaleString('es-AR') : 'sin fecha'}
+            >
+              {reloj(m.seg)}{m.pct != null ? ` · ${m.pct} %` : ''}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 const SOLAPAS = [
@@ -687,6 +775,12 @@ export default function MarketingPanel() {
                               <div className="admin-sub" style={{ marginTop: 2 }}>
                                 {reparto(datos.sistemaPorCanal[canal])}
                               </div>
+                            )}
+                            {!!datos.tiempos?.[canal] && (
+                              <TiemposDelVideo
+                                t={datos.tiempos[canal]}
+                                historico={datos.tiemposHistorico?.[canal]}
+                              />
                             )}
                             {g.link && <LinkDeLaPieza canal={canal} />}
                             {/* La barra se mide contra la pieza que más trajo, no contra
