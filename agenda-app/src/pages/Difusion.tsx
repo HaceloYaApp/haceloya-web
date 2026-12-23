@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { httpsCallable } from 'firebase/functions';
+import { httpsCallable } from '../puerta';
 import { functions } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
 import { ventanaDeLosUltimos, type Ventana } from '../utils/diaOperativo';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { httpsCallable } from 'firebase/functions';
+import { httpsCallable } from '../puerta';
 import { functions } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
 // La proyección y los mosaicos viven en utils/mercator.ts: los comparte con el

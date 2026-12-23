@@ -3,7 +3,7 @@ import {
   comoSeLee, fechaIso, ventanaDeLaFecha, ventanaDeLosUltimos, ventanaDelRango,
   type Ventana,
 } from '../utils/diaOperativo';
-import { httpsCallable } from 'firebase/functions';
+import { httpsCallable } from '../puerta';
 import { functions } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
 import MapaDensidad from './MapaDensidad';

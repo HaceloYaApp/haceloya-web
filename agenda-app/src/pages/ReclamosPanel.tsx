@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { httpsCallable } from 'firebase/functions';
+import { httpsCallable } from '../puerta';
 import { collection, onSnapshot, orderBy, query, limit as fsLimit } from 'firebase/firestore';
 import { db, functions } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
