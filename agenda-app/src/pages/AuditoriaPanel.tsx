@@ -40,6 +40,11 @@ const ACCION_LEGIBLE: Record<string, string> = {
   borrar_resena: 'Borró una opinión',
   ocultar_resena: 'Tapó una opinión',
   mostrar_resena: 'Volvió a mostrar una opinión',
+  dar_acceso: 'Dio acceso al panel',
+  sacar_acceso: 'Sacó el acceso al panel',
+  exencion_puesta: 'Puso una exención de comisión',
+  exencion_sacada: 'Sacó una exención de comisión',
+  verificado_a_mano: 'Verificó una cuenta a mano',
 };
 
 const nombreDe = (uid: string, nombres: Record<string, string>) => {
