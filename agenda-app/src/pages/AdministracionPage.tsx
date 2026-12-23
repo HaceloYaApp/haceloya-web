@@ -9,6 +9,7 @@ import MarketingPanel from './MarketingPanel';
 import SaldoPanel from './SaldoPanel';
 import CuponesPanel from './CuponesPanel';
 import ExencionesPanel from './ExencionesPanel';
+import ModoMujerPanel from './ModoMujerPanel';
 import type { PermisosDeAdmin } from '../utils/permisosDeAdmin';
 import './LedgerPage.css';
 import './AdminPage.css';
@@ -29,7 +30,7 @@ import './AdminPage.css';
 // se consultan, no urgen.
 
 type Pestana = 'novedades' | 'moderacion' | 'resumen' | 'saldo' | 'marketing'
-  | 'exenciones' | 'administradores';
+  | 'exenciones' | 'modo_mujer' | 'administradores';
 
 // CADA PESTAÑA CUELGA DE SU PERMISO (09/09/2026).
 //
@@ -93,6 +94,12 @@ const PESTANAS: Array<{ key: Pestana; label: string; bajada: string; puede: (p: 
     key: 'exenciones',
     label: 'Sin comisión',
     bajada: 'Mails que no pagan comisión, y verificar una cuenta a mano.',
+    puede: (p) => p.admin,
+  },
+  {
+    key: 'modo_mujer',
+    label: 'Modo mujer',
+    bajada: 'Quiénes esperan que les habilites el modo mujer.',
     puede: (p) => p.admin,
   },
   {
@@ -176,6 +183,7 @@ export default function AdministracionPage(
       {pestana === 'saldo' && <CuponesPanel />}
       {pestana === 'marketing' && <MarketingPanel />}
       {pestana === 'exenciones' && <ExencionesPanel />}
+      {pestana === 'modo_mujer' && <ModoMujerPanel />}
       {pestana === 'administradores' && <AdminPage />}
     </div>
   );

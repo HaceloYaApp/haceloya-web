@@ -45,6 +45,10 @@ const ACCION_LEGIBLE: Record<string, string> = {
   exencion_puesta: 'Puso una exención de comisión',
   exencion_sacada: 'Sacó una exención de comisión',
   verificado_a_mano: 'Verificó una cuenta a mano',
+  modo_mujer_contacto: 'Miró el contacto para confirmar el modo mujer',
+  modo_mujer_aprobar: 'Aprobó el modo mujer',
+  modo_mujer_rechazar: 'Rechazó el modo mujer',
+  bloqueo_de_cuenta_anterior: 'Volvió alguien que estaba bloqueado: el bloqueo sigue',
 };
 
 const nombreDe = (uid: string, nombres: Record<string, string>) => {
