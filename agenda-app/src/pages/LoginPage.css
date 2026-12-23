@@ -40,8 +40,9 @@
 }
 .login-remember input { margin: 0; width: auto; }
 .login-error { color: var(--danger); font-size: 13px; margin: -6px 0 12px; }
-.login-notice { color: var(--success); font-size: 13px; margin: -6px 0 12px; }
-.login-card button[type="submit"] {
+.login-texto { font-size: 15px; line-height: 1.5; margin: 0 0 12px; overflow-wrap: anywhere; }
+.login-card button[type="submit"],
+.login-principal {
   border: 2px solid var(--ink);
   border-radius: 10px;
   background: var(--yellow);
@@ -50,8 +51,18 @@
   box-shadow: 4px 4px 0 var(--ink);
   margin-top: 4px;
 }
-.login-card button[type="submit"]:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
-.login-card button[type="submit"]:disabled { opacity: 0.6; }
+.login-card button[type="submit"]:active,
+.login-principal:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+/* Mientras trabaja queda HUNDIDO, no sólo más claro: tiene que verse que el toque
+   entró. Con el botón igual que antes, la gente vuelve a tocar (23/12/2026). */
+.login-card button[type="submit"]:disabled {
+  /* El navegador pinta de gris el texto de un botón apagado: no se leía. */
+  color: var(--ink);
+  opacity: 0.75;
+  transform: translate(4px, 4px);
+  box-shadow: none;
+  cursor: progress;
+}
 .login-link {
   background: none;
   border: none;
@@ -103,3 +114,4 @@
   line-height: 1.45;
   margin: 4px 0 0;
 }
+.login-ayuda-aparte { margin-top: 18px; }

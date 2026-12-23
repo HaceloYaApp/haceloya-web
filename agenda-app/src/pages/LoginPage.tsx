@@ -4,9 +4,9 @@ import {
   browserLocalPersistence, browserSessionPersistence,
   GoogleAuthProvider, OAuthProvider, signInWithPopup,
 } from 'firebase/auth';
-import { httpsCallable } from 'firebase/functions';
-import { auth, functions } from '../firebase';
+import { auth } from '../firebase';
 import { mensajeDeError } from '../utils/erroresDeFirebase';
+import RecuperarContrasena from './RecuperarContrasena';
 import './LoginPage.css';
 
 export default function LoginPage() {
@@ -26,12 +26,12 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  // Recuperar la contraseña es otra pantalla, no otro botón de ésta.
+  const [recuperando, setRecuperando] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setNotice('');
     setLoading(true);
     try {
       // Con "mantener sesión iniciada" la sesión sobrevive a cerrar el
@@ -59,7 +59,6 @@ export default function LoginPage() {
   // manera, y la dejaba probando contraseñas que no existen. Hallazgo H-W1-02.
   const entrarCon = async (proveedor: 'google' | 'apple') => {
     setError('');
-    setNotice('');
     setLoading(true);
     try {
       await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
@@ -79,31 +78,14 @@ export default function LoginPage() {
     }
   };
 
-  const handleReset = async () => {
-    setError('');
-    setNotice('');
-    if (!email.trim()) {
-      setError('Ingresá tu email en el campo para enviarte un enlace de recuperación.');
-      return;
-    }
-    try {
-      // EL MISMO MAIL QUE MANDA LA APP, NO EL DE FIREBASE (16/09/2026).
-      //
-      // Acá estaba `sendPasswordResetEmail`, que dispara la plantilla por
-      // defecto de Firebase: un mail sin marca y, sobre todo, una página de
-      // cambio de contraseña genérica con UN SOLO campo — sin repetir la
-      // contraseña, y sin parecerse en nada a la app.
-      //
-      // El callable manda el mail con la marca y con un link a nuestra propia
-      // página (public/index.html del repo de la app), que pide la contraseña
-      // dos veces. Es el mismo camino que usa la app: un solo mail de
-      // recuperación para los dos lados.
-      await httpsCallable(functions, 'sendCustomPasswordReset')({ email: email.trim() });
-      setNotice('Te enviamos un email con instrucciones. Revisá tu bandeja.');
-    } catch (err: unknown) {
-      setError(mensajeDeError(err, 'No se pudo enviar el email. Intentá más tarde.'));
-    }
-  };
+  if (recuperando) {
+    return (
+      <RecuperarContrasena
+        emailInicial={email.trim()}
+        onVolver={() => { setError(''); setRecuperando(false); }}
+      />
+    );
+  }
 
   return (
     <div className="login-wrap">
@@ -123,10 +105,9 @@ export default function LoginPage() {
         </label>
 
         {error && <p className="login-error">{error}</p>}
-        {notice && <p className="login-notice">{notice}</p>}
 
         <button type="submit" disabled={loading}>{loading ? 'Ingresando...' : 'Ingresar'}</button>
-        <button type="button" className="login-link" onClick={handleReset}>Olvidé mi contraseña</button>
+        <button type="button" className="login-link" onClick={() => setRecuperando(true)}>Olvidé mi contraseña</button>
 
         <div className="login-separador"><span>o</span></div>
 
