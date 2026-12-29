@@ -231,7 +231,12 @@
        que es lo que se pidió — lo que no hay en ningún tamaño es una mitad
        escondida. */
     .como-dos-lados{grid-template-columns:1fr; gap:40px;}
+    /* EN EL TELÉFONO, OFREZCO PRIMERO (29/12/2026, pedido suyo): los
+       anuncios traen a quien ofrece, y es lo primero que ve al entrar. En la
+       compu siguen lado a lado, Busco a la izquierda. */
+    #panel-profesional{order:-1;}
   }
+  .section-head .titulo-como{font-size:clamp(40px,7vw,64px); color:#14140F; margin:0;}
 
   /* ---------- el botón y el video de cada rol (22/12/2026) ---------- */
   .rol-cta{display:flex; flex-direction:column; align-items:flex-start; gap:14px; margin-top:6px;}
@@ -465,25 +470,10 @@
 
 <main id="top">
 
-  <section class="hero container">
-    <!-- SÓLO EL TÍTULO (22/12/2026, pedido suyo). El texto que estaba abajo
-         ("Conectamos a personas…" y "¿No necesitás una reparación?…") bajó a
-         la sección de oficios, después de "Y muchos más". El título queda
-         centrado a la altura de la imagen: `.hero` ya tiene align-items:center
-         y la columna ahora es sólo esto. -->
-    <div class="hero-texto">
-      <span class="eyebrow">🚧 Hecho en Argentina</span>
-      <h1>Y hoy, ¿qué querés hacer?<br>Lo que necesites, <mark>Hacelo Ya!</mark></h1>
-    </div>
-    <div class="hero-art">
-      <div class="frame">
-        <img src="assets/hero-construccion.webp" alt="Persona mirando preocupada una canilla que gotea en su cocina">
-      </div>
-    </div>
-  </section>
-
-  <div class="hazard-divider"></div>
-
+  <!-- SIN LA PRIMERA PARTE (29/12/2026, pedido suyo). El título "Y hoy,
+       ¿qué querés hacer?" con la foto de la canilla le hablaba a quien BUSCA,
+       y los anuncios de Meta traen a quien OFRECE: llegaban 118 visitas y
+       nadie tocaba nada. Ahora la página arranca en "Cómo funciona". -->
   <section id="como-funciona">
     <div class="container">
       <!-- EL ENCABEZADO DE NIVEL 2, Y AHORA A LA VISTA.
@@ -501,8 +491,10 @@
            Queda con el mismo patrón que el resto de la página —kicker arriba,
            h2 abajo— así que es el diseño de siempre, no uno nuevo. -->
       <div class="section-head">
-        <span class="kicker">Cómo funciona</span>
-        <h2>Seleccioná qué necesitás</h2>
+        <!-- "Cómo funciona" pasó a ser EL título (29/12/2026, pedido suyo):
+             grande y en negro, en lugar de "Seleccioná qué necesitás". Es h1
+             porque con la primera parte se fue el h1 de la página. -->
+        <h1 class="titulo-como">Cómo funciona</h1>
       </div>
       <!-- LAS PESTAÑAS SE FUERON (09/12/2026). Los títulos que antes eran
            botones ahora son encabezados de nivel 3, y los pasos bajaron a
