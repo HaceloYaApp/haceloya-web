@@ -176,6 +176,7 @@
       var u = AVISAR + '?ref=' + encodeURIComponent(pieza) + '&so=' + sistema() + '&de=clic';
       if (extra && extra.seg != null) u += '&seg=' + encodeURIComponent(extra.seg);
       if (extra && extra.pct != null) u += '&pct=' + encodeURIComponent(extra.pct);
+      if (extra && extra.vino) u += '&vino=' + encodeURIComponent(extra.vino);
       if (navigator.sendBeacon) { navigator.sendBeacon(u); }
       else { fetch(u, { method: 'POST', mode: 'no-cors', keepalive: true }); }
     } catch (e) { /* que falle la estadística no puede frenar el toque */ }
@@ -261,8 +262,41 @@
     window.addEventListener('pagehide', avisarTiempo);
   }
 
+  // CUÁNTO SE QUEDAN EN LA PÁGINA (29/12/2026, pedido suyo: "por segundos,
+  // un promedio y cuántas personas vieron cuántos segundos").
+  //
+  // Se cuenta sólo el tiempo A LA VISTA: si cambia de pestaña, minimiza o
+  // bloquea el teléfono, el reloj se para. Si no, uno que deja la pestaña
+  // abierta toda la tarde valdría horas y arruinaría el promedio.
+  //
+  // UN SOLO aviso por visita, la PRIMERA vez que la página se oculta. En el
+  // celular `visibilitychange` es la única señal confiable de que se va
+  // (`pagehide` muchas veces no llega, sobre todo en iPhone); el costo es que
+  // si vuelve después, lo que mire de nuevo no se suma. Tocar un botón de la
+  // tienda también la oculta, así que ese caso queda medido.
+  //
+  // Lleva `vino` (el ref con el que llegó) para cortarlo por anuncio.
+  function medirTiempoEnPagina() {
+    var vino = refDeLaUrl() || 'web-directo';
+    var acumulado = 0;
+    var desde = document.visibilityState === 'visible' ? Date.now() : null;
+    var avisado = false;
+    function avisar() {
+      if (desde != null) { acumulado += Date.now() - desde; desde = null; }
+      if (avisado) return;
+      avisado = true;
+      avisarClic('tiempo-portada', { seg: Math.round(acumulado / 1000), vino: vino });
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') { avisar(); }
+      else if (!avisado) { desde = Date.now(); }
+    });
+    window.addEventListener('pagehide', avisar);
+  }
+
   function enchufar() {
     medirOrigen();
+    medirTiempoEnPagina();
     enchufarVideos();
     enchufarClics();
 
