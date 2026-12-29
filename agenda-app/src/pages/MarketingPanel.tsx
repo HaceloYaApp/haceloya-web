@@ -90,7 +90,92 @@ type Datos = {
   paginaHistorico?: number;
   paginaPorDia?: Array<{ dia: string; total: number }>;
   paginaDesde?: string;
+  // CUÁNTO SE QUEDAN EN LA PORTADA (29/12/2026). Ver resumirPortada en
+  // functions/src/marketing.ts. porSegundo[i] = visitas de i segundos; el
+  // casillero 61 junta las de más de 60.
+  tiempoPortada?: {
+    total: TiempoPortada;
+    porAnuncio: Record<string, TiempoPortada>;
+  };
 };
+
+type TiempoPortada = { n: number; promedio: number; mediana: number; porSegundo: number[] };
+
+/**
+ * Cuánto se quedan en la portada: el total arriba, después cada anuncio, y
+ * para el elegido cuántas personas hubo en cada segundo.
+ *
+ * @param {object} props los datos y los nombres de los canales.
+ * @return {JSX.Element|null} la tarjeta, o null si todavía no hay ninguna.
+ */
+function TiempoEnLaPortada({ d, nombres }: {
+  d: NonNullable<Datos['tiempoPortada']>;
+  nombres: Record<string, string>;
+}) {
+  const [elegido, setElegido] = useState<string>('');
+  if (!d.total?.n) return null;
+  const actual = (elegido && d.porAnuncio[elegido]) || d.total;
+  const filas = actual.porSegundo
+    .map((n, s) => ({ s, n }))
+    .filter((x) => x.n > 0);
+  const pico = Math.max(...filas.map((x) => x.n), 1);
+  const rapidos = actual.porSegundo.slice(0, 4).reduce((a, b) => a + b, 0);
+  return (
+    <div className="admin-card">
+      <div style={{ fontWeight: 800, marginBottom: 6 }}>Cuánto se quedan en la portada</div>
+      <p className="admin-sub" style={{ marginBottom: 10 }}>
+        Segundos con la página a la vista, uno por visita. Si cambian de pestaña o
+        bloquean el teléfono, el reloj se para.
+      </p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+        <button type="button" className={`ledger-chip${elegido ? '' : ' ledger-chip-activo'}`} onClick={() => setElegido('')}>
+          Todos · {d.total.n}
+        </button>
+        {Object.entries(d.porAnuncio).map(([v, x]) => (
+          <button
+            key={v}
+            type="button"
+            className={`ledger-chip${elegido === v ? ' ledger-chip-activo' : ''}`}
+            onClick={() => setElegido(elegido === v ? '' : v)}
+          >
+            {nombres[v] || v} · {x.n} · prom. {x.promedio} s
+          </button>
+        ))}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28, marginBottom: 12 }}>
+        <div>
+          <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{actual.promedio} s</div>
+          <div className="admin-sub">promedio</div>
+        </div>
+        <div>
+          <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{actual.mediana} s</div>
+          <div className="admin-sub">mediana (la mitad se fue antes)</div>
+        </div>
+        <div>
+          <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{porcentaje(rapidos, actual.n)}</div>
+          <div className="admin-sub">se fueron en 3 segundos o menos</div>
+        </div>
+      </div>
+      <ul className="admin-lista">
+        {filas.map(({ s, n }) => (
+          <li key={s} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ width: 92, flex: 'none' }}>{s === 61 ? 'más de 60 s' : `${s} s`}</span>
+            <span style={{ flex: 1, height: 10, borderRadius: 5, background: 'rgba(127,127,127,.18)' }}>
+              <span style={{
+                display: 'block', height: 10, borderRadius: 5, background: 'var(--accent, #F2C94C)',
+                width: `${Math.max(4, (n / pico) * 100)}%`,
+              }}
+              />
+            </span>
+            <span style={{ width: 92, flex: 'none', textAlign: 'right' }}>
+              <strong>{n}</strong> {n === 1 ? 'persona' : 'personas'}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 const HORAS = Array.from({ length: 24 }, (_, i) => i);
 
@@ -695,6 +780,9 @@ export default function MarketingPanel() {
                   )}
                 </div>
               )}
+              {!!datos.tiempoPortada?.total?.n && (
+                <TiempoEnLaPortada d={datos.tiempoPortada} nombres={datos.nombres || {}} />
+              )}
               <div className="admin-card">
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28 }}>
                   <div>
@@ -776,7 +864,7 @@ export default function MarketingPanel() {
                                 {reparto(datos.sistemaPorCanal[canal])}
                               </div>
                             )}
-                            {!!datos.tiempos?.[canal] && (
+                            {!!datos.tiempos?.[canal] && canal !== 'tiempo-portada' && (
                               <TiemposDelVideo
                                 t={datos.tiempos[canal]}
                                 historico={datos.tiemposHistorico?.[canal]}
