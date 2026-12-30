@@ -123,7 +123,9 @@
     // entera: `utm_source=afiche-oficio-flu` viaja como
     // `utm_source%3Dafiche-oficio-flu`. Si se manda sin codificar, Play corta
     // en el primer `&` y se pierde todo lo que venga después.
-    return unir(url, 'referrer=' + encodeURIComponent('utm_source=' + ref + '&utm_medium=hacelo'));
+    // `utm_campaign` (30/12/2026): el informe de campañas de Play Console
+    // agrupa por campaña; sin ella, cada anuncio no aparece como fila propia.
+    return unir(url, 'referrer=' + encodeURIComponent('utm_source=' + ref + '&utm_medium=hacelo&utm_campaign=' + ref));
   }
 
   function mostrar(id){ var el = document.getElementById(id); if (el) el.hidden = false; }
