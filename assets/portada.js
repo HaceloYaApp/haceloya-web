@@ -170,13 +170,35 @@
   //
   // sendBeacon porque el toque casi siempre se va de la página enseguida.
   // `extra` es opcional y hoy lo usa el cierre del video: `{ seg, pct }`.
+  // EL CLIC DEL ANUNCIO DE META (30/12/2026). Meta le pega `fbclid` al link
+  // del anuncio; con eso arma el `fbc` que le dice "este es el clic de tal
+  // anuncio". Se guarda en la sesión porque el que navega dentro del sitio y
+  // vuelve a la portada ya no lo trae en la URL. El servidor se lo reenvía a
+  // Meta sólo cuando lee o quiere descargar (functions/src/metaConversiones.ts).
+  function fbcDeLaVisita() {
+    try {
+      var id = new URLSearchParams(location.search).get('fbclid') || '';
+      id = id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 500);
+      if (id) {
+        var fbc = 'fb.1.' + Date.now() + '.' + id;
+        try { sessionStorage.setItem('haceloya:fbc', fbc); } catch (e) { /* sin sesión */ }
+        return fbc;
+      }
+      return sessionStorage.getItem('haceloya:fbc') || '';
+    } catch (e) { return ''; }
+  }
+  var FBC = fbcDeLaVisita();
+
   function avisarClic(pieza, extra) {
     if (!pieza || esDeLaCasa()) return;
     try {
       var u = AVISAR + '?ref=' + encodeURIComponent(pieza) + '&so=' + sistema() + '&de=clic';
       if (extra && extra.seg != null) u += '&seg=' + encodeURIComponent(extra.seg);
       if (extra && extra.pct != null) u += '&pct=' + encodeURIComponent(extra.pct);
-      if (extra && extra.vino) u += '&vino=' + encodeURIComponent(extra.vino);
+      // Con qué anuncio llegó, en TODOS los toques (antes sólo en el tiempo):
+      // sirve para saber qué anuncio trajo al que quiso descargar.
+      u += '&vino=' + encodeURIComponent((extra && extra.vino) || refDeLaUrl() || 'web-directo');
+      if (FBC) u += '&fbc=' + encodeURIComponent(FBC);
       if (navigator.sendBeacon) { navigator.sendBeacon(u); }
       else { fetch(u, { method: 'POST', mode: 'no-cors', keepalive: true }); }
     } catch (e) { /* que falle la estadística no puede frenar el toque */ }
