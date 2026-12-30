@@ -241,6 +241,13 @@
   /* ---------- el botón y el video de cada rol (22/12/2026) ---------- */
   .rol-cta{display:flex; flex-direction:column; align-items:flex-start; gap:14px; margin-top:6px;}
   .btn-rol{font-size:16px; padding:14px 22px;}
+  /* Los íconos de las tiendas en chico: debajo de cada botón de rol y bajo
+     el título (29/12/2026). Llevan data-descarga, así que arrastran el ref. */
+  .mini-badges{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px;}
+  .mini-badges a{display:block; line-height:0;}
+  .mini-badges img{height:40px; width:auto; display:block; border:0; border-radius:0; box-shadow:none; aspect-ratio:auto; object-fit:contain; max-width:none; margin:0;}
+  .mini-badges-centro{justify-content:center; margin-top:16px;}
+  .section-head .bajada-app{font-size:18px; color:#14140F; font-weight:600; margin-top:12px;}
   .link-video{
     display:inline-flex; align-items:center; gap:8px;
     color:var(--blue); font-weight:700; font-size:15px; text-decoration:underline; text-underline-offset:3px;
@@ -495,6 +502,14 @@
              grande y en negro, en lugar de "Seleccioná qué necesitás". Es h1
              porque con la primera parte se fue el h1 de la página. -->
         <h1 class="titulo-como">Cómo funciona</h1>
+        <!-- QUE SE SEPA QUE ES UNA APP (29/12/2026, pedido suyo). El 77 % se iba
+             en 3 segundos o menos y la primera pantalla no decía qué era ni
+             que se baja de una tienda: los íconos estaban recién al final. -->
+        <p class="bajada-app">Hacelo Ya es una app para ofrecer tu oficio o pedir uno cerca tuyo.</p>
+        <div class="mini-badges mini-badges-centro">
+              <a href="/ir/?ref=web-lanzamiento" data-descarga data-clic="clic-descarga-apple"><img src="assets/app-store-badge.svg" alt="Descargar en la App Store"></a>
+              <a href="/ir/?ref=web-lanzamiento" data-descarga data-clic="clic-descarga-play"><img src="assets/google-play-badge.png" alt="Disponible en Google Play"></a>
+            </div>
       </div>
       <!-- LAS PESTAÑAS SE FUERON (09/12/2026). Los títulos que antes eran
            botones ahora son encabezados de nivel 3, y los pasos bajaron a
@@ -534,7 +549,11 @@
                Va a /ir/, como los badges, y lleva `data-descarga` para que
                portada.js le arrastre el mismo ref que a ellos. -->
           <div class="rol-cta">
-            <a href="/ir/?ref=web-lanzamiento" class="btn btn-yellow btn-rol" data-descarga data-clic="clic-boton-busco">Empezá a buscar <span aria-hidden="true">→</span></a>
+            <a href="/ir/?ref=web-lanzamiento" class="btn btn-yellow btn-rol" data-descarga data-clic="clic-boton-busco">Empezá a buscar en la app <span aria-hidden="true">→</span></a>
+            <div class="mini-badges">
+              <a href="/ir/?ref=web-lanzamiento" data-descarga data-clic="clic-descarga-apple"><img src="assets/app-store-badge.svg" alt="Descargar en la App Store"></a>
+              <a href="/ir/?ref=web-lanzamiento" data-descarga data-clic="clic-descarga-play"><img src="assets/google-play-badge.png" alt="Disponible en Google Play"></a>
+            </div>
             <!-- EL VIDEO DEL ROL: se abre en una ventana encima de la página
                  (portada.js). Sale de «Timeline 1.mov»: arranque común + el
                  tramo de este rol + el cierre común, con la música de corrido. -->
@@ -584,7 +603,11 @@
                Va a /ir/, como los badges, y lleva `data-descarga` para que
                portada.js le arrastre el mismo ref que a ellos. -->
           <div class="rol-cta">
-            <a href="/ir/?ref=web-lanzamiento" class="btn btn-yellow btn-rol" data-descarga data-clic="clic-boton-ofrezco">Ofrecé tus servicios <span aria-hidden="true">→</span></a>
+            <a href="/ir/?ref=web-lanzamiento" class="btn btn-yellow btn-rol" data-descarga data-clic="clic-boton-ofrezco">Ofrecé tus servicios en la app <span aria-hidden="true">→</span></a>
+            <div class="mini-badges">
+              <a href="/ir/?ref=web-lanzamiento" data-descarga data-clic="clic-descarga-apple"><img src="assets/app-store-badge.svg" alt="Descargar en la App Store"></a>
+              <a href="/ir/?ref=web-lanzamiento" data-descarga data-clic="clic-descarga-play"><img src="assets/google-play-badge.png" alt="Disponible en Google Play"></a>
+            </div>
             <!-- EL VIDEO DEL ROL: se abre en una ventana encima de la página
                  (portada.js). Sale de «Timeline 1.mov»: arranque común + el
                  tramo de este rol + el cierre común, con la música de corrido. -->
