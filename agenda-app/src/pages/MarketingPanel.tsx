@@ -103,8 +103,16 @@ type TiempoPortada = { n: number; promedio: number; mediana: number; porSegundo:
 
 /** "Anuncio Año Nuevo · El de 20" → "El de 20": la columna tiene que entrar. */
 function nombreCorto(v: string, nombres: Record<string, string>): string {
+  if (v === 'web-directo') return 'Por su cuenta';
   const n = nombres[v] || v;
   return n.includes('·') ? n.split('·').pop()!.trim() : n;
+}
+
+/** El orden fijo de las columnas (29/12, pedido suyo); lo demás va después. */
+const ORDEN_COLUMNAS = ['web-directo', 'ads-nuevo-chica', 'ads-nuevo-20', 'ads-nuevo-35', 'ads-nuevo-50'];
+function enOrden(claves: string[]): string[] {
+  const pos = (k: string) => { const i = ORDEN_COLUMNAS.indexOf(k); return i < 0 ? 99 : i; };
+  return [...claves].sort((a, b) => pos(a) - pos(b));
 }
 
 /**
@@ -120,7 +128,7 @@ function TiempoEnLaPortada({ d, nombres }: {
   nombres: Record<string, string>;
 }) {
   if (!d.total?.n) return null;
-  const anuncios = Object.keys(d.porAnuncio);
+  const anuncios = enOrden(Object.keys(d.porAnuncio));
   const segundos = Object.keys(d.total.porSegundo).map(Number).sort((x, y) => x - y);
   const rapidos = segundos.filter((s) => s <= 3).reduce((a, s) => a + d.total.porSegundo[String(s)], 0);
   const th: CSSProperties = { textAlign: 'right', padding: '6px 10px', borderBottom: '2px solid rgba(127,127,127,.35)', whiteSpace: 'nowrap' };
