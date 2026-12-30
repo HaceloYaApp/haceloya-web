@@ -115,7 +115,10 @@
   }
   function paraApple(url){
     if (!ref) return url;
-    return unir(url, 'ct=' + encodeURIComponent(ref));
+    // `pt=` (30/12/2026): el código de proveedor de la cuenta. Sin él, Apple
+    // IGNORA el `ct=` y App Store Connect no separa las descargas por campaña.
+    // No es secreto: va en todos los links de campaña públicos.
+    return unir(unir(url, 'pt=129443348'), 'ct=' + encodeURIComponent(ref) + '&mt=8');
   }
   function paraPlay(url){
     if (!ref) return url;
