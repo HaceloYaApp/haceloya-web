@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   comoSeLee, fechaIso, ventanaDeLaFecha, ventanaDeLosUltimos, ventanaDelRango,
   type Ventana,
@@ -99,11 +99,18 @@ type Datos = {
   };
 };
 
-type TiempoPortada = { n: number; promedio: number; mediana: number; porSegundo: number[] };
+type TiempoPortada = { n: number; promedio: number; mediana: number; porSegundo: Record<string, number> };
+
+/** "Anuncio Año Nuevo · El de 20" → "El de 20": la columna tiene que entrar. */
+function nombreCorto(v: string, nombres: Record<string, string>): string {
+  const n = nombres[v] || v;
+  return n.includes('·') ? n.split('·').pop()!.trim() : n;
+}
 
 /**
- * Cuánto se quedan en la portada: el total arriba, después cada anuncio, y
- * para el elegido cuántas personas hubo en cada segundo.
+ * Cuánto se quedan en la portada, en una tabla (29/12, pedido suyo): una fila
+ * por cada segundo que tuvo a alguien, una columna por anuncio. La celda queda
+ * vacía si ese anuncio no tuvo a nadie en ese segundo, y se va llenando.
  *
  * @param {object} props los datos y los nombres de los canales.
  * @return {JSX.Element|null} la tarjeta, o null si todavía no hay ninguna.
@@ -112,67 +119,57 @@ function TiempoEnLaPortada({ d, nombres }: {
   d: NonNullable<Datos['tiempoPortada']>;
   nombres: Record<string, string>;
 }) {
-  const [elegido, setElegido] = useState<string>('');
   if (!d.total?.n) return null;
-  const actual = (elegido && d.porAnuncio[elegido]) || d.total;
-  const filas = actual.porSegundo
-    .map((n, s) => ({ s, n }))
-    .filter((x) => x.n > 0);
-  const pico = Math.max(...filas.map((x) => x.n), 1);
-  const rapidos = actual.porSegundo.slice(0, 4).reduce((a, b) => a + b, 0);
+  const anuncios = Object.keys(d.porAnuncio);
+  const segundos = Object.keys(d.total.porSegundo).map(Number).sort((x, y) => x - y);
+  const rapidos = segundos.filter((s) => s <= 3).reduce((a, s) => a + d.total.porSegundo[String(s)], 0);
+  const th: CSSProperties = { textAlign: 'right', padding: '6px 10px', borderBottom: '2px solid rgba(127,127,127,.35)', whiteSpace: 'nowrap' };
+  const td: CSSProperties = { textAlign: 'right', padding: '5px 10px', borderBottom: '1px solid rgba(127,127,127,.18)' };
+  const pie: CSSProperties = { ...td, fontWeight: 700, borderBottom: 'none', borderTop: '2px solid rgba(127,127,127,.35)' };
+  const columnas: Array<[string, TiempoPortada]> = [['Todos', d.total], ...anuncios.map((v): [string, TiempoPortada] => [nombreCorto(v, nombres), d.porAnuncio[v]])];
   return (
     <div className="admin-card">
       <div style={{ fontWeight: 800, marginBottom: 6 }}>Cuánto se quedan en la portada</div>
       <p className="admin-sub" style={{ marginBottom: 10 }}>
-        Segundos con la página a la vista, uno por visita. Si cambian de pestaña o
-        bloquean el teléfono, el reloj se para.
+        Segundos con la página a la vista, uno por visita (si cambian de pestaña o
+        bloquean el teléfono, el reloj se para). {porcentaje(rapidos, d.total.n)} se
+        fue en 3 segundos o menos.
       </p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
-        <button type="button" className={`ledger-chip${elegido ? '' : ' ledger-chip-activo'}`} onClick={() => setElegido('')}>
-          Todos · {d.total.n}
-        </button>
-        {Object.entries(d.porAnuncio).map(([v, x]) => (
-          <button
-            key={v}
-            type="button"
-            className={`ledger-chip${elegido === v ? ' ledger-chip-activo' : ''}`}
-            onClick={() => setElegido(elegido === v ? '' : v)}
-          >
-            {nombres[v] || v} · {x.n} · prom. {x.promedio} s
-          </button>
-        ))}
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ borderCollapse: 'collapse', width: '100%', fontVariantNumeric: 'tabular-nums' }}>
+          <thead>
+            <tr>
+              <th style={{ ...th, textAlign: 'left' }}>Tiempo</th>
+              {columnas.map(([nombre]) => <th key={nombre} style={th}>{nombre}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {segundos.map((s) => (
+              <tr key={s}>
+                <td style={{ ...td, textAlign: 'left' }}>{s} s</td>
+                {columnas.map(([nombre, c], i) => {
+                  const n = c.porSegundo[String(s)] || 0;
+                  return <td key={nombre} style={{ ...td, fontWeight: i === 0 ? 700 : 400 }}>{n || ''}</td>;
+                })}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td style={{ ...pie, textAlign: 'left' }}>Visitas</td>
+              {columnas.map(([nombre, c]) => <td key={nombre} style={pie}>{c.n}</td>)}
+            </tr>
+            <tr>
+              <td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>Promedio</td>
+              {columnas.map(([nombre, c]) => <td key={nombre} style={td}>{c.promedio} s</td>)}
+            </tr>
+            <tr>
+              <td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>Mediana</td>
+              {columnas.map(([nombre, c]) => <td key={nombre} style={td}>{c.mediana} s</td>)}
+            </tr>
+          </tfoot>
+        </table>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28, marginBottom: 12 }}>
-        <div>
-          <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{actual.promedio} s</div>
-          <div className="admin-sub">promedio</div>
-        </div>
-        <div>
-          <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{actual.mediana} s</div>
-          <div className="admin-sub">mediana (la mitad se fue antes)</div>
-        </div>
-        <div>
-          <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{porcentaje(rapidos, actual.n)}</div>
-          <div className="admin-sub">se fueron en 3 segundos o menos</div>
-        </div>
-      </div>
-      <ul className="admin-lista">
-        {filas.map(({ s, n }) => (
-          <li key={s} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ width: 92, flex: 'none' }}>{s === 61 ? 'más de 60 s' : `${s} s`}</span>
-            <span style={{ flex: 1, height: 10, borderRadius: 5, background: 'rgba(127,127,127,.18)' }}>
-              <span style={{
-                display: 'block', height: 10, borderRadius: 5, background: 'var(--accent, #F2C94C)',
-                width: `${Math.max(4, (n / pico) * 100)}%`,
-              }}
-              />
-            </span>
-            <span style={{ width: 92, flex: 'none', textAlign: 'right' }}>
-              <strong>{n}</strong> {n === 1 ? 'persona' : 'personas'}
-            </span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
