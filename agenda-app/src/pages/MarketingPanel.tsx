@@ -97,6 +97,8 @@ type Datos = {
     total: TiempoPortada;
     porAnuncio: Record<string, TiempoPortada>;
   };
+  // Portada contra directo, por anuncio (30/12/2026). Ver sumarAlAnuncio.
+  anuncios?: Array<ResumenAnuncio>;
 };
 
 type TiempoPortada = { n: number; promedio: number; mediana: number; porSegundo: Record<string, number> };
@@ -176,6 +178,66 @@ function TiempoEnLaPortada({ d, nombres }: {
               {columnas.map(([nombre, c]) => <td key={nombre} style={td}>{c.mediana} s</td>)}
             </tr>
           </tfoot>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+type ResumenAnuncio = {
+  ref: string; visitas: number; leyeron: number; quisieronDescargar: number;
+  directoTienda: number; directoOtro: number;
+};
+
+/**
+ * Los anuncios, portada contra directo (30/12/2026, pedido suyo): una columna
+ * por anuncio. La misma tabla que el panel del celular (Marketing.tsx).
+ *
+ * @param {object} props los datos y los nombres de los canales.
+ * @return {JSX.Element|null} la tarjeta, o null si no hubo nada de anuncios.
+ */
+function AnunciosPortadaVsDirecto({ lista, nombres }: {
+  lista: ResumenAnuncio[];
+  nombres: Record<string, string>;
+}) {
+  type Clave = keyof Omit<ResumenAnuncio, 'ref'>;
+  const suma = (k: Clave) => lista.reduce((a, x) => a + x[k], 0);
+  if (!suma('visitas') && !suma('directoTienda') && !suma('directoOtro')) return null;
+  const th: CSSProperties = { textAlign: 'right', padding: '6px 10px', borderBottom: '2px solid rgba(127,127,127,.35)', whiteSpace: 'nowrap' };
+  const td: CSSProperties = { textAlign: 'right', padding: '5px 10px', borderBottom: '1px solid rgba(127,127,127,.18)' };
+  const filas: Array<[string, Clave, boolean]> = [
+    ['Portada: visitas', 'visitas', false],
+    ['Leyeron (10 s o más)', 'leyeron', false],
+    ['Tocaron descargar', 'quisieronDescargar', false],
+    ['Directo: llegaron a la tienda', 'directoTienda', true],
+    ['Directo: compu o robot', 'directoOtro', false],
+  ];
+  return (
+    <div className="admin-card">
+      <div style={{ fontWeight: 800, marginBottom: 6 }}>Anuncios: portada contra directo</div>
+      <p className="admin-sub" style={{ marginBottom: 10 }}>
+        «Más información» lleva a la portada; «Descargar» va directo a la tienda
+        (cuentan sólo Android e iPhone). Las descargas de verdad están en Play
+        Console y App Store Connect, por campaña.
+      </p>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ borderCollapse: 'collapse', width: '100%', fontVariantNumeric: 'tabular-nums' }}>
+          <thead>
+            <tr>
+              <th style={{ ...th, textAlign: 'left' }}>Anuncio</th>
+              {lista.map((x) => <th key={x.ref} style={th}>{nombreCorto(x.ref, nombres)}</th>)}
+              <th style={th}>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map(([rotulo, k, fuerte]) => (
+              <tr key={k}>
+                <td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>{rotulo}</td>
+                {lista.map((x) => <td key={x.ref} style={{ ...td, fontWeight: fuerte ? 800 : 400 }}>{x[k]}</td>)}
+                <td style={{ ...td, fontWeight: 800 }}>{suma(k)}</td>
+              </tr>
+            ))}
+          </tbody>
         </table>
       </div>
     </div>
@@ -784,6 +846,9 @@ export default function MarketingPanel() {
                     </p>
                   )}
                 </div>
+              )}
+              {!!datos.anuncios?.length && (
+                <AnunciosPortadaVsDirecto lista={datos.anuncios} nombres={datos.nombres || {}} />
               )}
               {!!datos.tiempoPortada?.total?.n && (
                 <TiempoEnLaPortada d={datos.tiempoPortada} nombres={datos.nombres || {}} />
